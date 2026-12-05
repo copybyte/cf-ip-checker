@@ -1,0 +1,30 @@
+name: Auto Check Proxy IPs
+
+on:
+  # 每 4 小时自动运行一次（北京时间每天 0点、4点、8点、12点、16点、20点）
+  schedule:
+    - cron: '0 */4 * * *'
+  # 允许你在网页上随时手动点击立即运行
+  workflow_dispatch:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install dependencies
+        run: pip install requests
+
+      - name: Run IP checker and update Gist
+        env:
+          GH_TOKEN: ${{ secrets.GH_TOKEN }}
+          GIST_ID: ${{ secrets.GIST_ID }}
+          CF_DOMAIN: ${{ secrets.CF_DOMAIN }}
+        run: python check.py
