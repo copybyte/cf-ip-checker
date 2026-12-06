@@ -9,10 +9,10 @@ import requests
 from concurrent.futures import ThreadPoolExecutor
 
 # ================= 直接在这里修改数量变量 =================
-AL_LIMIT = 30      # 阿里优选截取前多少个
-BWG_LIMIT = 50     # 搬瓦工优选截取前多少个
+AL_LIMIT = 15      # 阿里优选截取前多少个
+BWG_LIMIT = 35     # 搬瓦工优选截取前多少个
 
-AL_MAX_MS = 1500   # 阿里优选最大允许延迟 (ms)
+AL_MAX_MS = 2500   # 阿里优选最大允许延迟 (ms)
 BWG_MAX_MS = 500   # 搬瓦工优选最大允许延迟 (ms)
 # ========================================================
 
