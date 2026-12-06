@@ -331,4 +331,15 @@ jobs:
 将以下链接中的 `<用户名>` 与 `<GIST_ID>` 替换为实际值，填入 EDtunnel 的优选 IP 接口变量中：
 
 * **阿里云香港优选直链**：
-  ```text
+ text githubusercontent.com<用户名>/<GIST_ID>/raw/al_valid.txt
+
+• 搬瓦工洛杉矶优选直链：
+  text https://githubusercontent.com<用户名>/<GIST_ID>/raw/bwg_valid.txt   
+
+2. Clash 推荐配置
+
+• 订阅更新：在 Clash 订阅管理中设置 12 小时自动更新一次。
+• 策略组选择：
+	• 阿里香港池：推荐使用 ♻️ 自动选择（url-test）（容差建议设 150ms），由本地客户端自动锁定国内直连延迟最低的节点。
+	• 搬瓦工美西池：推荐使用 🔯 故障转移（fallback），按排序死磕延迟最低的优质专线节点，断流时自动顺延切换。
+
