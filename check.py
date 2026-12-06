@@ -8,20 +8,23 @@ import subprocess
 import requests
 from concurrent.futures import ThreadPoolExecutor
 
+# ================= 直接在这里修改数量变量 =================
+AL_LIMIT = 30      # 阿里优选截取前多少个
+BWG_LIMIT = 50     # 搬瓦工优选截取前多少个
+
+AL_MAX_MS = 1500   # 阿里优选最大允许延迟 (ms)
+BWG_MAX_MS = 500   # 搬瓦工优选最大允许延迟 (ms)
+# ========================================================
+
 GIST_ID = os.environ["GIST_ID"].strip()
 GH_TOKEN = os.environ["GH_TOKEN"].strip()
 VLESS_URI = os.environ["VLESS_URI"].strip()
 
-# ================= 自定义参数区 =================
-# 每个分类按延迟从低到高排序后，最多截取前多少个最优节点
-TOP_LIMIT = 100
-
-# 任务列表：("只读源文件名", "测速输出文件名", "默认备注前缀", GitHub美国服务器测速允许最大延迟ms)
+# 任务列表：("只读源文件名", "测速输出文件名", "默认备注前缀", 最大延迟上限ms, 截取最优数量)
 TASKS = [
-    ("al_ip", "al_valid.txt", "#阿里优选", 1500),
-    ("bwg_ip", "bwg_valid.txt", "#瓦工优选", 500)
+    ("al_ip", "al_valid.txt", "#阿里优选", AL_MAX_MS, AL_LIMIT),
+    ("bwg_ip", "bwg_valid.txt", "#瓦工优选", BWG_MAX_MS, BWG_LIMIT)
 ]
-# ===============================================
 
 HEADERS = {
     "Authorization": f"token {GH_TOKEN}",
@@ -136,7 +139,6 @@ def test_vless_ip(args):
         clean_remark = remark.strip() if remark.strip() else default_remark
         if not clean_remark.startswith("#"):
             clean_remark = "#" + clean_remark
-        # 不再拼接 -{latency}ms，只保留纯净的 IP:端口#备注
         formatted_line = f"{ip}:{port}{clean_remark}"
         print(f"[保留] {formatted_line} (实测: {latency}ms)")
         return (latency, formatted_line)
@@ -159,7 +161,7 @@ if __name__ == "__main__":
     gist_files = get_all_gist_files()
     output_payload = {}
 
-    for src_name, out_name, default_remark, max_latency in TASKS:
+    for src_name, out_name, default_remark, max_latency, top_limit in TASKS:
         if src_name not in gist_files:
             print(f"⚠️ 跳过：Gist 中未找到源文件 {src_name}")
             continue
@@ -173,14 +175,14 @@ if __name__ == "__main__":
                 seen.add(key)
                 unique_tasks.append((l, default_remark, max_latency))
 
-        print(f"\n--- 开始测速 [{src_name}] -> [{out_name}] (上限 {max_latency}ms)，去重共 {len(unique_tasks)} 个 ---")
+        print(f"\n--- 开始测速 [{src_name}] -> [{out_name}] (上限 {max_latency}ms，截取前 {top_limit} 个)，去重共 {len(unique_tasks)} 个 ---")
         with ThreadPoolExecutor(max_workers=15) as executor:
             results = list(executor.map(test_vless_ip, unique_tasks))
 
         valid_results = [r for r in results if r is not None]
         valid_results.sort(key=lambda x: x[0])
 
-        top_results = valid_results[:TOP_LIMIT]
+        top_results = valid_results[:top_limit]
         valid_ips = [item[1] for item in top_results]
 
         print(f"[{src_name}] 测速完成！合格存活: {len(valid_results)} 个，截取前 {len(valid_ips)} 个写入 {out_name}")
