@@ -1,8 +1,10 @@
 name: Auto VLESS IP Checker
 
 on:
+  # 每 4 小时自动运行一次
   schedule:
     - cron: '0 */4 * * *'
+  # 支持网页端随时手动点击立即运行
   workflow_dispatch:
 
 jobs:
@@ -22,7 +24,7 @@ jobs:
 
       - name: Download Xray-core
         run: |
-          wget -q https://github.com
+          curl -L -o Xray-linux-64.zip https://github.com
           unzip -q Xray-linux-64.zip xray
           chmod +x xray
 
