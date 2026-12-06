@@ -25,16 +25,18 @@ def parse_vless_uri(uri):
     uuid = parsed.username
     default_host = parsed.hostname
     params = dict(urllib.parse.parse_qsl(parsed.query))
+    raw_path = urllib.parse.unquote(params.get("path", "/"))
+    raw_host = urllib.parse.unquote(params.get("host", default_host))
+    raw_sni = urllib.parse.unquote(params.get("sni", raw_host))
     return {
         "uuid": uuid,
-        "path": params.get("path", "/"),
-        "host": params.get("host", default_host),
-        "sni": params.get("sni", params.get("host", default_host)),
-        "fp": params.get("fp", "chrome"),
-        "alpn": params.get("alpn", "http/1.1").split(",") if params.get("alpn") else ["http/1.1"]
+        "path": raw_path,
+        "host": raw_host,
+        "sni": raw_sni
     }
 
 VLESS_INFO = parse_vless_uri(VLESS_URI)
+print(f"节点参数 -> Host: {VLESS_INFO['host']} | SNI: {VLESS_INFO['sni']} | Path: {VLESS_INFO['path']}")
 
 def get_free_port():
     with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
@@ -56,8 +58,8 @@ def test_vless_ip(line):
         return None
 
     local_port = get_free_port()
-    core_config = {
-        "log": {"loglevel": "none"},
+    xray_config = {
+        "log": {"loglevel": "error"},
         "inbounds": [{
             "port": local_port,
             "listen": "127.0.0.1",
@@ -78,7 +80,7 @@ def test_vless_ip(line):
                 "security": "tls",
                 "tlsSettings": {
                     "serverName": VLESS_INFO["sni"],
-                    "allowInsecure": True
+                    "fingerprint": "chrome"
                 },
                 "wsSettings": {
                     "path": VLESS_INFO["path"],
@@ -88,19 +90,24 @@ def test_vless_ip(line):
         }]
     }
 
-    config_path = f"/tmp/core_{local_port}.json"
+    config_path = f"/tmp/xray_{local_port}.json"
     with open(config_path, "w") as f:
-        json.dump(core_config, f)
+        json.dump(xray_config, f)
 
     proc = subprocess.Popen(
-        ["v2ray", "run", "-c", config_path],
-        stdout=subprocess.DEVNULL,
-        stderr=subprocess.DEVNULL
+        ["./xray", "run", "-c", config_path],
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE
     )
     
     latency = -1
     try:
-        time.sleep(0.35)
+        time.sleep(0.4)
+        if proc.poll() is not None:
+            err_msg = proc.stderr.read().decode("utf-8", errors="ignore").strip()
+            print(f"[核心报错] {err_msg}")
+            return None
+
         proxies = {
             "http": f"socks5h://127.0.0.1:{local_port}",
             "https": f"socks5h://127.0.0.1:{local_port}"
@@ -109,11 +116,13 @@ def test_vless_ip(line):
         resp = requests.get(TEST_204_URL, proxies=proxies, timeout=4)
         if resp.status_code == 204:
             latency = int((time.time() - start) * 1000)
+            print(f"[存活] {ip}:{port} -> {latency}ms")
     except Exception:
         latency = -1
     finally:
-        proc.terminate()
-        proc.wait()
+        if proc.poll() is None:
+            proc.terminate()
+            proc.wait()
         if os.path.exists(config_path):
             os.remove(config_path)
 
@@ -130,7 +139,7 @@ def update_gist(valid_lines):
     payload = {"files": {"ip.txt": {"content": "\n".join(valid_lines)}}}
     res = requests.patch(GIST_API_URL, headers=HEADERS, json=payload, timeout=15)
     res.raise_for_status()
-    print(f"成功更新 Gist！当前真连接存活 IP 数: {len(valid_lines)}")
+    print(f"✅ 成功更新 Gist！当前真连接存活 IP 数: {len(valid_lines)}")
 
 if __name__ == "__main__":
     raw_lines = get_gist_lines()
@@ -142,8 +151,8 @@ if __name__ == "__main__":
             seen.add(key)
             unique_lines.append(l)
 
-    print(f"开始对 {len(unique_lines)} 个去重节点进行真实 VLESS 连通性测速...")
-    with ThreadPoolExecutor(max_workers=20) as executor:
+    print(f"去重后共 {len(unique_lines)} 个节点，开始 15 线程并发真连接测速...")
+    with ThreadPoolExecutor(max_workers=15) as executor:
         results = list(executor.map(test_vless_ip, unique_lines))
     
     valid_results = [r for r in results if r is not None]
@@ -153,4 +162,4 @@ if __name__ == "__main__":
     if valid_ips:
         update_gist(valid_ips)
     else:
-        print("警告：本次无存活 IP（全为 -1），跳过更新以防清空列表。")
+        print("⚠️ 警告：本次无存活 IP（全为 -1），跳过更新以防清空列表。")
