@@ -1,10 +1,8 @@
-name: Auto Check Proxy IPs
+name: Auto VLESS IP Checker
 
 on:
-  # 每 4 小时自动运行一次（北京时间每天 0点、4点、8点、12点、16点、20点）
   schedule:
     - cron: '0 */4 * * *'
-  # 允许你在网页上随时手动点击立即运行
   workflow_dispatch:
 
 jobs:
@@ -19,12 +17,18 @@ jobs:
         with:
           python-version: '3.11'
 
-      - name: Install dependencies
-        run: pip install requests
+      - name: Install Python dependencies
+        run: pip install requests pysocks
 
-      - name: Run IP checker and update Gist
+      - name: Download Xray-core
+        run: |
+          wget -q https://github.com
+          unzip -q Xray-linux-64.zip xray
+          chmod +x xray
+
+      - name: Run VLESS Speedtest and Update Gist
         env:
           GH_TOKEN: ${{ secrets.GH_TOKEN }}
           GIST_ID: ${{ secrets.GIST_ID }}
-          CF_DOMAIN: ${{ secrets.CF_DOMAIN }}
+          VLESS_URI: ${{ secrets.VLESS_URI }}
         run: python check.py
