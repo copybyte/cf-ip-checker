@@ -17,13 +17,11 @@ jobs:
         with:
           python-version: '3.11'
 
-      - name: Install Python dependencies
-        run: pip install requests pysocks
-
-      - name: Set up Xray-core
-        uses: darenliang/setup-xray@v1
-        with:
-          version: 'latest'
+      - name: Install dependencies and core
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq v2ray
+          pip install -q requests pysocks
 
       - name: Run VLESS Speedtest and Update Gist
         env:
