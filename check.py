@@ -14,13 +14,14 @@ VLESS_URI = os.environ["VLESS_URI"].strip()
 
 # ================= 自定义参数区 =================
 # 1. 最大允许延迟阈值（毫秒）
-MAX_LATENCY_MS = 500
-# 2. 按延迟从低到高排序后，最多截取输出前多少个节点（可随意修改，如 30、50、100）
+MAX_LATENCY_MS = 1000
+# 2. 每个分类按延迟从低到高排序后，各自最多截取前多少个最优节点
 TOP_LIMIT = 3000
-# 3. 原始原料文件名（只读，绝对不改动）
-SOURCE_FILENAME = "all_ip.txt"
-# 4. 测速筛选后单独生成的新文件名
-OUTPUT_FILENAME = "valid_ip.txt"
+# 3. 源文件名与输出文件名映射（格式：("只读源文件名", "测速输出文件名", "默认备注前缀")）
+TASKS = [
+    ("al_ip.txt", "al_valid.txt", "#阿里优选"),
+    ("bwg_ip.txt", "bwg_valid.txt", "#瓦工优选")
+]
 # ===============================================
 
 HEADERS = {
@@ -30,6 +31,7 @@ HEADERS = {
 
 GIST_API_URL = "".join(["https://", "api.", "github.", "com/gists/", GIST_ID])
 TEST_204_URL = "".join(["http://", "www.", "gstatic.", "com/generate_204"])
+
 
 def parse_vless_uri(uri):
     parsed = urllib.parse.urlparse(uri)
@@ -46,23 +48,27 @@ def parse_vless_uri(uri):
         "sni": raw_sni
     }
 
+
 VLESS_INFO = parse_vless_uri(VLESS_URI)
 print(f"节点参数 -> Host: {VLESS_INFO['host']} | SNI: {VLESS_INFO['sni']} | Path: {VLESS_INFO['path']}")
+
 
 def get_free_port():
     with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
         s.bind(("127.0.0.1", 0))
         return s.getsockname()[1]
 
-def test_vless_ip(line):
+
+def test_vless_ip(args):
+    line, default_remark = args
     line = line.strip()
     if not line or line.startswith("#"):
         return None
-    
+
     match = re.match(r"^([^:#\s]+):(\d+)(.*)$", line)
     if not match:
         return None
-    
+
     ip, port_str, remark = match.groups()
     port = int(port_str)
 
@@ -108,7 +114,7 @@ def test_vless_ip(line):
         stdout=subprocess.PIPE,
         stderr=subprocess.PIPE
     )
-    
+
     latency = -1
     try:
         time.sleep(0.4)
@@ -135,7 +141,7 @@ def test_vless_ip(line):
             os.remove(config_path)
 
     if 0 < latency <= MAX_LATENCY_MS:
-        clean_remark = remark.strip() if remark.strip() else "#优选"
+        clean_remark = remark.strip() if remark.strip() else default_remark
         if not clean_remark.startswith("#"):
             clean_remark = "#" + clean_remark
         formatted_line = f"{ip}:{port}{clean_remark}-{latency}ms"
@@ -145,51 +151,55 @@ def test_vless_ip(line):
         print(f"[剔除-过高延迟] {ip}:{port} -> {latency}ms")
     return None
 
-def get_gist_lines():
+
+def get_all_gist_files():
     res = requests.get(GIST_API_URL, headers=HEADERS, timeout=15)
     res.raise_for_status()
-    files = res.json()["files"]
-    if SOURCE_FILENAME not in files:
-        raise KeyError(f"Gist 中找不到文件 {SOURCE_FILENAME}，当前存在的文件有: {list(files.keys())}")
-    return files[SOURCE_FILENAME]["content"].splitlines()
+    return res.json()["files"]
 
-def update_gist_new_file(valid_lines):
-    payload = {
-        "files": {
-            OUTPUT_FILENAME: {
-                "content": "\n".join(valid_lines)
-            }
-        }
-    }
+
+def update_gist_files(files_payload):
+    if not files_payload:
+        return
+    payload = {"files": files_payload}
     res = requests.patch(GIST_API_URL, headers=HEADERS, json=payload, timeout=15)
     res.raise_for_status()
-    print(f"✅ 成功生成/更新 {OUTPUT_FILENAME}（原 {SOURCE_FILENAME} 未改动）！实际写入最优节点数: {len(valid_lines)}")
+    print(f"✅ 成功批量更新 Gist 输出文件: {list(files_payload.keys())}")
+
 
 if __name__ == "__main__":
-    raw_lines = get_gist_lines()
-    seen = set()
-    unique_lines = []
-    for l in raw_lines:
-        key = l.split("#")[0].strip()
-        if key and key not in seen:
-            seen.add(key)
-            unique_lines.append(l)
+    gist_files = get_all_gist_files()
+    output_payload = {}
 
-    print(f"从 {SOURCE_FILENAME} 读取去重后共 {len(unique_lines)} 个节点，开始 15 线程并发测速（阈值 <= {MAX_LATENCY_MS}ms）...")
-    with ThreadPoolExecutor(max_workers=15) as executor:
-        results = list(executor.map(test_vless_ip, unique_lines))
-    
-    valid_results = [r for r in results if r is not None]
-    # 按实测延迟从低到高排序
-    valid_results.sort(key=lambda x: x[0])
-    
-    print(f"测速完成！总计符合条件存活节点: {len(valid_results)} 个，将截取前 {TOP_LIMIT} 个写入 {OUTPUT_FILENAME}...")
-    
-    # 截取前 TOP_LIMIT 个最优节点
-    top_results = valid_results[:TOP_LIMIT]
-    valid_ips = [item[1] for item in top_results]
-    
-    if valid_ips:
-        update_gist_new_file(valid_ips)
-    else:
-        print(f"⚠️ 警告：本次无 <= {MAX_LATENCY_MS}ms 的存活 IP，跳过写入 {OUTPUT_FILENAME}。")
+    for src_name, out_name, default_remark in TASKS:
+        if src_name not in gist_files:
+            print(f"⚠️ 跳过：Gist 中未找到源文件 {src_name}（当前存在: {list(gist_files.keys())}）")
+            continue
+
+        raw_lines = gist_files[src_name]["content"].splitlines()
+        seen = set()
+        unique_tasks = []
+        for l in raw_lines:
+            key = l.split("#")[0].strip()
+            if key and key not in seen:
+                seen.add(key)
+                unique_tasks.append((l, default_remark))
+
+        print(f"\n--- 开始测速 [{src_name}] -> 目标 [{out_name}]，去重后共 {len(unique_tasks)} 个节点 ---")
+        with ThreadPoolExecutor(max_workers=15) as executor:
+            results = list(executor.map(test_vless_ip, unique_tasks))
+
+        valid_results = [r for r in results if r is not None]
+        valid_results.sort(key=lambda x: x[0])
+
+        top_results = valid_results[:TOP_LIMIT]
+        valid_ips = [item[1] for item in top_results]
+
+        print(f"[{src_name}] 测速完成！合格存活: {len(valid_results)} 个，截取前 {len(valid_ips)} 个写入 {out_name}")
+
+        if valid_ips:
+            output_payload[out_name] = {"content": "\n".join(valid_ips)}
+        else:
+            print(f"⚠️ 警告：[{src_name}] 本次无 <= {MAX_LATENCY_MS}ms 的存活 IP，跳过更新 {out_name}。")
+
+    update_gist_files(output_payload)
