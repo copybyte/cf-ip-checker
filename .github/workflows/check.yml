@@ -4,7 +4,7 @@ on:
   schedule:
     # 每 12 小时自动运行一次（UTC 0点与12点，即北京时间每天早8点与晚8点）
     - cron: '0 */12 * * *'
-  # 依然保留网页端随时手动点击立即运行
+  # 支持网页端随时手动点击立即运行
   workflow_dispatch:
 
 jobs:
@@ -34,3 +34,10 @@ jobs:
           GIST_ID: ${{ secrets.GIST_ID }}
           VLESS_URI: ${{ secrets.VLESS_URI }}
         run: python check.py
+
+      - name: Clean up workspace
+        if: always()
+        run: |
+          rm -f Xray-linux-64.zip xray /tmp/xray_*.json
+          rm -rf ~/.cache/pip
+          echo "工作区与临时缓存已清理完毕"
