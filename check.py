@@ -9,7 +9,7 @@ import requests
 from concurrent.futures import ThreadPoolExecutor
 
 # ================= 直接在这里修改开关和数量变量 =================
-ENABLE_AL = False     # 阿里优选测速开关：True = 开启测速，False = 关闭（跳过不测）
+ENABLE_AL = True     # 阿里优选测速开关：True = 开启测速，False = 关闭（跳过不测）
 ENABLE_BWG = True    # 搬瓦工优选测速开关：True = 开启测速，False = 关闭（跳过不测）
 
 AL_LIMIT = 10        # 阿里优选截取前多少个
