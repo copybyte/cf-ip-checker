@@ -330,11 +330,10 @@ jobs:
 ### 1. 永久固定输出直链
 将以下链接中的 `<用户名>` 与 `<GIST_ID>` 替换为实际值，填入 EDtunnel 的优选 IP 接口变量中：
 
-* **阿里云香港优选直链**：
- text githubusercontent.com<用户名>/<GIST_ID>/raw/al_valid.txt
-
+• 阿里云香港优选直链：
+ https://gist.githubusercontent.com/<用户名>/<GIST_ID>/raw/al_valid.txt
 • 搬瓦工洛杉矶优选直链：
-  text https://githubusercontent.com<用户名>/<GIST_ID>/raw/bwg_valid.txt   
+ https://gist.githubusercontent.com/<用户名>/<GIST_ID>/raw/bwg_valid.txt   
 
 2. Clash 推荐配置
 
