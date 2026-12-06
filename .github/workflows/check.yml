@@ -2,7 +2,9 @@ name: Auto VLESS IP Checker
 
 on:
   schedule:
-    - cron: '0 */4 * * *'
+    # 每 12 小时自动运行一次（UTC 0点与12点，即北京时间每天早8点与晚8点）
+    - cron: '0 */12 * * *'
+  # 依然保留网页端随时手动点击立即运行
   workflow_dispatch:
 
 jobs:
