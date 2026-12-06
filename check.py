@@ -14,13 +14,13 @@ VLESS_URI = os.environ["VLESS_URI"].strip()
 
 # ================= 自定义参数区 =================
 # 1. 最大允许延迟阈值（毫秒）
-MAX_LATENCY_MS = 1000
+MAX_LATENCY_MS = 500
 # 2. 每个分类按延迟从低到高排序后，各自最多截取前多少个最优节点
-TOP_LIMIT = 3000
-# 3. 源文件名与输出文件名映射（格式：("只读源文件名", "测速输出文件名", "默认备注前缀")）
+TOP_LIMIT = 100
+# 3. 源文件名与输出文件名映射（已匹配你的无后缀文件名 al_ip 和 bwg_ip）
 TASKS = [
-    ("al_ip.txt", "al_valid.txt", "#阿里优选"),
-    ("bwg_ip.txt", "bwg_valid.txt", "#瓦工优选")
+    ("al_ip", "al_valid.txt", "#阿里优选"),
+    ("bwg_ip", "bwg_valid.txt", "#瓦工优选")
 ]
 # ===============================================
 
@@ -31,7 +31,6 @@ HEADERS = {
 
 GIST_API_URL = "".join(["https://", "api.", "github.", "com/gists/", GIST_ID])
 TEST_204_URL = "".join(["http://", "www.", "gstatic.", "com/generate_204"])
-
 
 def parse_vless_uri(uri):
     parsed = urllib.parse.urlparse(uri)
@@ -48,27 +47,24 @@ def parse_vless_uri(uri):
         "sni": raw_sni
     }
 
-
 VLESS_INFO = parse_vless_uri(VLESS_URI)
 print(f"节点参数 -> Host: {VLESS_INFO['host']} | SNI: {VLESS_INFO['sni']} | Path: {VLESS_INFO['path']}")
-
 
 def get_free_port():
     with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
         s.bind(("127.0.0.1", 0))
         return s.getsockname()[1]
 
-
 def test_vless_ip(args):
     line, default_remark = args
     line = line.strip()
     if not line or line.startswith("#"):
         return None
-
+    
     match = re.match(r"^([^:#\s]+):(\d+)(.*)$", line)
     if not match:
         return None
-
+    
     ip, port_str, remark = match.groups()
     port = int(port_str)
 
@@ -114,7 +110,7 @@ def test_vless_ip(args):
         stdout=subprocess.PIPE,
         stderr=subprocess.PIPE
     )
-
+    
     latency = -1
     try:
         time.sleep(0.4)
@@ -151,12 +147,10 @@ def test_vless_ip(args):
         print(f"[剔除-过高延迟] {ip}:{port} -> {latency}ms")
     return None
 
-
 def get_all_gist_files():
     res = requests.get(GIST_API_URL, headers=HEADERS, timeout=15)
     res.raise_for_status()
     return res.json()["files"]
-
 
 def update_gist_files(files_payload):
     if not files_payload:
@@ -165,7 +159,6 @@ def update_gist_files(files_payload):
     res = requests.patch(GIST_API_URL, headers=HEADERS, json=payload, timeout=15)
     res.raise_for_status()
     print(f"✅ 成功批量更新 Gist 输出文件: {list(files_payload.keys())}")
-
 
 if __name__ == "__main__":
     gist_files = get_all_gist_files()
