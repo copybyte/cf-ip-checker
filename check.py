@@ -12,11 +12,11 @@ GIST_ID = os.environ["GIST_ID"].strip()
 GH_TOKEN = os.environ["GH_TOKEN"].strip()
 VLESS_URI = os.environ["VLESS_URI"].strip()
 
-# 设定最大允许延迟阈值（毫秒）
+# 最大允许延迟阈值（毫秒）
 MAX_LATENCY_MS = 500
-# 原始读取文件名（保持不变，不被覆盖）
-SOURCE_FILENAME = "ip.txt"
-# 新生成的有效优选 IP 文件名
+# 原始原料文件名（只读，绝对不改动）
+SOURCE_FILENAME = "all_ip.txt"
+# 测速筛选后单独生成的新文件名
 OUTPUT_FILENAME = "valid_ip.txt"
 
 HEADERS = {
@@ -130,7 +130,6 @@ def test_vless_ip(line):
         if os.path.exists(config_path):
             os.remove(config_path)
 
-    # 仅保留延迟正常且 <= 500ms 的节点，并将实测延迟拼入备注
     if 0 < latency <= MAX_LATENCY_MS:
         clean_remark = remark.strip() if remark.strip() else "#优选"
         if not clean_remark.startswith("#"):
@@ -145,10 +144,12 @@ def test_vless_ip(line):
 def get_gist_lines():
     res = requests.get(GIST_API_URL, headers=HEADERS, timeout=15)
     res.raise_for_status()
-    return res.json()["files"][SOURCE_FILENAME]["content"].splitlines()
+    files = res.json()["files"]
+    if SOURCE_FILENAME not in files:
+        raise KeyError(f"Gist 中找不到文件 {SOURCE_FILENAME}，当前存在的文件有: {list(files.keys())}")
+    return files[SOURCE_FILENAME]["content"].splitlines()
 
 def update_gist_new_file(valid_lines):
-    # 只提交 OUTPUT_FILENAME (valid_ip.txt)，GitHub API 会自动保留原有的 ip.txt 不变
     payload = {
         "files": {
             OUTPUT_FILENAME: {
