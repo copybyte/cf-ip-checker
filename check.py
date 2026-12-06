@@ -12,12 +12,16 @@ GIST_ID = os.environ["GIST_ID"].strip()
 GH_TOKEN = os.environ["GH_TOKEN"].strip()
 VLESS_URI = os.environ["VLESS_URI"].strip()
 
-# 最大允许延迟阈值（毫秒）
+# ================= 自定义参数区 =================
+# 1. 最大允许延迟阈值（毫秒）
 MAX_LATENCY_MS = 500
-# 原始原料文件名（只读，绝对不改动）
+# 2. 按延迟从低到高排序后，最多截取输出前多少个节点（可随意修改，如 30、50、100）
+TOP_LIMIT = 100
+# 3. 原始原料文件名（只读，绝对不改动）
 SOURCE_FILENAME = "all_ip.txt"
-# 测速筛选后单独生成的新文件名
+# 4. 测速筛选后单独生成的新文件名
 OUTPUT_FILENAME = "valid_ip.txt"
+# ===============================================
 
 HEADERS = {
     "Authorization": f"token {GH_TOKEN}",
@@ -159,7 +163,7 @@ def update_gist_new_file(valid_lines):
     }
     res = requests.patch(GIST_API_URL, headers=HEADERS, json=payload, timeout=15)
     res.raise_for_status()
-    print(f"✅ 成功生成/更新 {OUTPUT_FILENAME}（原 {SOURCE_FILENAME} 未改动）！当前优质存活数: {len(valid_lines)}")
+    print(f"✅ 成功生成/更新 {OUTPUT_FILENAME}（原 {SOURCE_FILENAME} 未改动）！实际写入最优节点数: {len(valid_lines)}")
 
 if __name__ == "__main__":
     raw_lines = get_gist_lines()
@@ -176,8 +180,14 @@ if __name__ == "__main__":
         results = list(executor.map(test_vless_ip, unique_lines))
     
     valid_results = [r for r in results if r is not None]
+    # 按实测延迟从低到高排序
     valid_results.sort(key=lambda x: x[0])
-    valid_ips = [item[1] for item in valid_results]
+    
+    print(f"测速完成！总计符合条件存活节点: {len(valid_results)} 个，将截取前 {TOP_LIMIT} 个写入 {OUTPUT_FILENAME}...")
+    
+    # 截取前 TOP_LIMIT 个最优节点
+    top_results = valid_results[:TOP_LIMIT]
+    valid_ips = [item[1] for item in top_results]
     
     if valid_ips:
         update_gist_new_file(valid_ips)
