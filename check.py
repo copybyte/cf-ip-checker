@@ -17,8 +17,8 @@ HEADERS = {
     "Accept": "application/vnd.github.v3+json"
 }
 
-GIST_API_URL = "https://" + "https://github.com" + GIST_ID
-TEST_204_URL = "http://" + "https://gstatic.com"
+GIST_API_URL = "".join(["https://", "api.", "github.", "com/gists/", GIST_ID])
+TEST_204_URL = "".join(["http://", "www.", "gstatic.", "com/generate_204"])
 
 def parse_vless_uri(uri):
     parsed = urllib.parse.urlparse(uri)
@@ -56,7 +56,7 @@ def test_vless_ip(line):
         return None
 
     local_port = get_free_port()
-    xray_config = {
+    core_config = {
         "log": {"loglevel": "none"},
         "inbounds": [{
             "port": local_port,
@@ -78,8 +78,7 @@ def test_vless_ip(line):
                 "security": "tls",
                 "tlsSettings": {
                     "serverName": VLESS_INFO["sni"],
-                    "fingerprint": VLESS_INFO["fp"],
-                    "alpn": VLESS_INFO["alpn"]
+                    "allowInsecure": True
                 },
                 "wsSettings": {
                     "path": VLESS_INFO["path"],
@@ -89,12 +88,12 @@ def test_vless_ip(line):
         }]
     }
 
-    config_path = f"/tmp/xray_{local_port}.json"
+    config_path = f"/tmp/core_{local_port}.json"
     with open(config_path, "w") as f:
-        json.dump(xray_config, f)
+        json.dump(core_config, f)
 
     proc = subprocess.Popen(
-        ["xray", "run", "-c", config_path],
+        ["v2ray", "run", "-c", config_path],
         stdout=subprocess.DEVNULL,
         stderr=subprocess.DEVNULL
     )
