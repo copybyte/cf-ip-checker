@@ -16,7 +16,8 @@ HEADERS = {
     "Authorization": f"token {GH_TOKEN}",
     "Accept": "application/vnd.github.v3+json"
 }
-GIST_API_URL = f"https://github.com{GIST_ID}"
+GIST_API_URL = "https://github.com" + GIST_ID
+TEST_URL = "http://gstatic.com"
 
 def parse_vless_uri(uri):
     parsed = urllib.parse.urlparse(uri)
@@ -50,6 +51,7 @@ def test_vless_ip(line):
     
     ip, port_str, remark = match.groups()
     port = int(port_str)
+    # 自动过滤不支持 TLS 的 80 端口
     if port == 80:
         return None
 
@@ -89,7 +91,7 @@ def test_vless_ip(line):
     }
 
     config_path = f"/tmp/xray_{local_port}.json"
-    with open(config_path, "w") as f:
+    with open(config_path, "w", encoding="utf-8") as f:
         json.dump(xray_config, f)
 
     proc = subprocess.Popen(
@@ -100,14 +102,13 @@ def test_vless_ip(line):
     
     latency = -1
     try:
-        # 等待 Xray 本地端口就绪
-        time.sleep(0.3)
+        time.sleep(0.35)
         proxies = {
             "http": f"socks5h://127.0.0.1:{local_port}",
             "https": f"socks5h://127.0.0.1:{local_port}"
         }
         start = time.time()
-        resp = requests.get("http://gstatic.com", proxies=proxies, timeout=4)
+        resp = requests.get(TEST_URL, proxies=proxies, timeout=4)
         if resp.status_code == 204:
             latency = int((time.time() - start) * 1000)
     except Exception:
@@ -118,6 +119,7 @@ def test_vless_ip(line):
         if os.path.exists(config_path):
             os.remove(config_path)
 
+    # 剔除所有 -1 失效节点
     if latency != -1:
         return (latency, f"{ip}:{port}{remark}")
     return None
@@ -131,7 +133,7 @@ def update_gist(valid_lines):
     payload = {"files": {"ip.txt": {"content": "\n".join(valid_lines)}}}
     res = requests.patch(GIST_API_URL, headers=HEADERS, json=payload, timeout=15)
     res.raise_for_status()
-    print(f"成功更新 Gist！当前真连接存活 IP 数: {len(valid_lines)}")
+    print(f"成功更新 Gist！已剔除所有 -1 失效节点，当前存活 IP 数量: {len(valid_lines)}")
 
 if __name__ == "__main__":
     raw_lines = get_gist_lines()
@@ -143,16 +145,14 @@ if __name__ == "__main__":
             seen.add(key)
             unique_lines.append(l)
 
-    print(f"开始对 {len(unique_lines)} 个去重节点进行真实 VLESS 连通性测速...")
+    print(f"去重后待测速节点总数: {len(unique_lines)}，开始并发真连接测试...")
     
-    # 20 线程并发启动 Xray 进行真连接测试
     with ThreadPoolExecutor(max_workers=20) as executor:
         results = list(executor.map(test_vless_ip, unique_lines))
     
     valid_results = [r for r in results if r is not None]
     # 按真连接延迟从低到高排序
     valid_results.sort(key=lambda x: x[0])
-    
     valid_ips = [item[1] for item in valid_results]
     
     if valid_ips:
