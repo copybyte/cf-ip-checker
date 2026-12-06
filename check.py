@@ -12,6 +12,9 @@ GIST_ID = os.environ["GIST_ID"].strip()
 GH_TOKEN = os.environ["GH_TOKEN"].strip()
 VLESS_URI = os.environ["VLESS_URI"].strip()
 
+# 设定最大允许延迟阈值（毫秒）
+MAX_LATENCY_MS = 500
+
 HEADERS = {
     "Authorization": f"token {GH_TOKEN}",
     "Accept": "application/vnd.github.v3+json"
@@ -19,6 +22,7 @@ HEADERS = {
 
 GIST_API_URL = "".join(["https://", "api.", "github.", "com/gists/", GIST_ID])
 TEST_204_URL = "".join(["http://", "www.", "gstatic.", "com/generate_204"])
+
 
 def parse_vless_uri(uri):
     parsed = urllib.parse.urlparse(uri)
@@ -35,27 +39,28 @@ def parse_vless_uri(uri):
         "sni": raw_sni
     }
 
+
 VLESS_INFO = parse_vless_uri(VLESS_URI)
 print(f"节点参数 -> Host: {VLESS_INFO['host']} | SNI: {VLESS_INFO['sni']} | Path: {VLESS_INFO['path']}")
+
 
 def get_free_port():
     with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
         s.bind(("127.0.0.1", 0))
         return s.getsockname()[1]
 
+
 def test_vless_ip(line):
     line = line.strip()
     if not line or line.startswith("#"):
         return None
-    
+
     match = re.match(r"^([^:#\s]+):(\d+)(.*)$", line)
     if not match:
         return None
-    
+
     ip, port_str, remark = match.groups()
     port = int(port_str)
-    if port == 80:
-        return None
 
     local_port = get_free_port()
     xray_config = {
@@ -99,7 +104,7 @@ def test_vless_ip(line):
         stdout=subprocess.PIPE,
         stderr=subprocess.PIPE
     )
-    
+
     latency = -1
     try:
         time.sleep(0.4)
@@ -113,10 +118,9 @@ def test_vless_ip(line):
             "https": f"socks5h://127.0.0.1:{local_port}"
         }
         start = time.time()
-        resp = requests.get(TEST_204_URL, proxies=proxies, timeout=4)
+        resp = requests.get(TEST_204_URL, proxies=proxies, timeout=2.5)
         if resp.status_code == 204:
             latency = int((time.time() - start) * 1000)
-            print(f"[存活] {ip}:{port} -> {latency}ms")
     except Exception:
         latency = -1
     finally:
@@ -126,20 +130,27 @@ def test_vless_ip(line):
         if os.path.exists(config_path):
             os.remove(config_path)
 
-    if latency != -1:
+    # 仅保留延迟正常且 <= 500ms 的节点
+    if 0 < latency <= MAX_LATENCY_MS:
+        print(f"[保留] {ip}:{port} -> {latency}ms")
         return (latency, f"{ip}:{port}{remark}")
+    elif latency > MAX_LATENCY_MS:
+        print(f"[剔除-过高延迟] {ip}:{port} -> {latency}ms")
     return None
+
 
 def get_gist_lines():
     res = requests.get(GIST_API_URL, headers=HEADERS, timeout=15)
     res.raise_for_status()
     return res.json()["files"]["ip.txt"]["content"].splitlines()
 
+
 def update_gist(valid_lines):
     payload = {"files": {"ip.txt": {"content": "\n".join(valid_lines)}}}
     res = requests.patch(GIST_API_URL, headers=HEADERS, json=payload, timeout=15)
     res.raise_for_status()
-    print(f"✅ 成功更新 Gist！当前真连接存活 IP 数: {len(valid_lines)}")
+    print(f"✅ 成功更新 Gist！已剔除 -1 及 >{MAX_LATENCY_MS}ms 节点，当前优质存活数: {len(valid_lines)}")
+
 
 if __name__ == "__main__":
     raw_lines = get_gist_lines()
@@ -151,15 +162,15 @@ if __name__ == "__main__":
             seen.add(key)
             unique_lines.append(l)
 
-    print(f"去重后共 {len(unique_lines)} 个节点，开始 15 线程并发真连接测速...")
+    print(f"去重后共 {len(unique_lines)} 个节点，开始 15 线程并发真连接测速（阈值 <= {MAX_LATENCY_MS}ms）...")
     with ThreadPoolExecutor(max_workers=15) as executor:
         results = list(executor.map(test_vless_ip, unique_lines))
-    
+
     valid_results = [r for r in results if r is not None]
     valid_results.sort(key=lambda x: x[0])
     valid_ips = [item[1] for item in valid_results]
-    
+
     if valid_ips:
         update_gist(valid_ips)
     else:
-        print("⚠️ 警告：本次无存活 IP（全为 -1），跳过更新以防清空列表。")
+        print(f"⚠️ 警告：本次无 <= {MAX_LATENCY_MS}ms 的存活 IP，跳过更新以防清空列表。")
