@@ -13,13 +13,12 @@ GH_TOKEN = os.environ["GH_TOKEN"].strip()
 VLESS_URI = os.environ["VLESS_URI"].strip()
 
 # ================= 自定义参数区 =================
-# 每个分类各自最多截取前多少个最优节点
-TOP_LIMIT = 50
+# 每个分类按延迟从低到高排序后，最多截取前多少个最优节点
+TOP_LIMIT = 100
 
-# 任务列表格式：("源文件名", "输出文件名", "默认备注前缀", 该地区在GitHub美国服务器测速的允许最大延迟ms)
-# 阿里香港从美国GitHub测跨两次太平洋，建议放宽到 1500ms 只要存活即保留；搬瓦工在美国本土，严格限制 500ms
+# 任务列表：("只读源文件名", "测速输出文件名", "默认备注前缀", GitHub美国服务器测速允许最大延迟ms)
 TASKS = [
-    ("al_ip", "al_valid.txt", "#阿里优选", 2500),
+    ("al_ip", "al_valid.txt", "#阿里优选", 1500),
     ("bwg_ip", "bwg_valid.txt", "#瓦工优选", 500)
 ]
 # ===============================================
@@ -48,7 +47,6 @@ def parse_vless_uri(uri):
     }
 
 VLESS_INFO = parse_vless_uri(VLESS_URI)
-print(f"节点参数 -> Host: {VLESS_INFO['host']} | SNI: {VLESS_INFO['sni']} | Path: {VLESS_INFO['path']}")
 
 def get_free_port():
     with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
@@ -115,8 +113,6 @@ def test_vless_ip(args):
     try:
         time.sleep(0.4)
         if proc.poll() is not None:
-            err_msg = proc.stderr.read().decode("utf-8", errors="ignore").strip()
-            print(f"[核心报错] {err_msg}")
             return None
 
         proxies = {
@@ -140,11 +136,10 @@ def test_vless_ip(args):
         clean_remark = remark.strip() if remark.strip() else default_remark
         if not clean_remark.startswith("#"):
             clean_remark = "#" + clean_remark
-        formatted_line = f"{ip}:{port}{clean_remark}-{latency}ms"
-        print(f"[保留] {formatted_line}")
+        # 不再拼接 -{latency}ms，只保留纯净的 IP:端口#备注
+        formatted_line = f"{ip}:{port}{clean_remark}"
+        print(f"[保留] {formatted_line} (实测: {latency}ms)")
         return (latency, formatted_line)
-    elif latency > max_latency:
-        print(f"[剔除-超出阈值{max_latency}ms] {ip}:{port} -> {latency}ms")
     return None
 
 def get_all_gist_files():
@@ -192,7 +187,5 @@ if __name__ == "__main__":
 
         if valid_ips:
             output_payload[out_name] = {"content": "\n".join(valid_ips)}
-        else:
-            print(f"⚠️ 警告：[{src_name}] 本次无 <= {max_latency}ms 的存活 IP，跳过更新 {out_name}。")
 
     update_gist_files(output_payload)
