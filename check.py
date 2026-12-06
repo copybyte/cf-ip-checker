@@ -13,14 +13,14 @@ GH_TOKEN = os.environ["GH_TOKEN"].strip()
 VLESS_URI = os.environ["VLESS_URI"].strip()
 
 # ================= 自定义参数区 =================
-# 1. 最大允许延迟阈值（毫秒）
-MAX_LATENCY_MS = 500
-# 2. 每个分类按延迟从低到高排序后，各自最多截取前多少个最优节点
-TOP_LIMIT = 100
-# 3. 源文件名与输出文件名映射（已匹配你的无后缀文件名 al_ip 和 bwg_ip）
+# 每个分类各自最多截取前多少个最优节点
+TOP_LIMIT = 50
+
+# 任务列表格式：("源文件名", "输出文件名", "默认备注前缀", 该地区在GitHub美国服务器测速的允许最大延迟ms)
+# 阿里香港从美国GitHub测跨两次太平洋，建议放宽到 1500ms 只要存活即保留；搬瓦工在美国本土，严格限制 500ms
 TASKS = [
-    ("al_ip", "al_valid.txt", "#阿里优选"),
-    ("bwg_ip", "bwg_valid.txt", "#瓦工优选")
+    ("al_ip", "al_valid.txt", "#阿里优选", 2500),
+    ("bwg_ip", "bwg_valid.txt", "#瓦工优选", 500)
 ]
 # ===============================================
 
@@ -56,7 +56,7 @@ def get_free_port():
         return s.getsockname()[1]
 
 def test_vless_ip(args):
-    line, default_remark = args
+    line, default_remark, max_latency = args
     line = line.strip()
     if not line or line.startswith("#"):
         return None
@@ -124,7 +124,7 @@ def test_vless_ip(args):
             "https": f"socks5h://127.0.0.1:{local_port}"
         }
         start = time.time()
-        resp = requests.get(TEST_204_URL, proxies=proxies, timeout=2.5)
+        resp = requests.get(TEST_204_URL, proxies=proxies, timeout=3.0)
         if resp.status_code == 204:
             latency = int((time.time() - start) * 1000)
     except Exception:
@@ -136,15 +136,15 @@ def test_vless_ip(args):
         if os.path.exists(config_path):
             os.remove(config_path)
 
-    if 0 < latency <= MAX_LATENCY_MS:
+    if 0 < latency <= max_latency:
         clean_remark = remark.strip() if remark.strip() else default_remark
         if not clean_remark.startswith("#"):
             clean_remark = "#" + clean_remark
         formatted_line = f"{ip}:{port}{clean_remark}-{latency}ms"
         print(f"[保留] {formatted_line}")
         return (latency, formatted_line)
-    elif latency > MAX_LATENCY_MS:
-        print(f"[剔除-过高延迟] {ip}:{port} -> {latency}ms")
+    elif latency > max_latency:
+        print(f"[剔除-超出阈值{max_latency}ms] {ip}:{port} -> {latency}ms")
     return None
 
 def get_all_gist_files():
@@ -164,9 +164,9 @@ if __name__ == "__main__":
     gist_files = get_all_gist_files()
     output_payload = {}
 
-    for src_name, out_name, default_remark in TASKS:
+    for src_name, out_name, default_remark, max_latency in TASKS:
         if src_name not in gist_files:
-            print(f"⚠️ 跳过：Gist 中未找到源文件 {src_name}（当前存在: {list(gist_files.keys())}）")
+            print(f"⚠️ 跳过：Gist 中未找到源文件 {src_name}")
             continue
 
         raw_lines = gist_files[src_name]["content"].splitlines()
@@ -176,9 +176,9 @@ if __name__ == "__main__":
             key = l.split("#")[0].strip()
             if key and key not in seen:
                 seen.add(key)
-                unique_tasks.append((l, default_remark))
+                unique_tasks.append((l, default_remark, max_latency))
 
-        print(f"\n--- 开始测速 [{src_name}] -> 目标 [{out_name}]，去重后共 {len(unique_tasks)} 个节点 ---")
+        print(f"\n--- 开始测速 [{src_name}] -> [{out_name}] (上限 {max_latency}ms)，去重共 {len(unique_tasks)} 个 ---")
         with ThreadPoolExecutor(max_workers=15) as executor:
             results = list(executor.map(test_vless_ip, unique_tasks))
 
@@ -193,6 +193,6 @@ if __name__ == "__main__":
         if valid_ips:
             output_payload[out_name] = {"content": "\n".join(valid_ips)}
         else:
-            print(f"⚠️ 警告：[{src_name}] 本次无 <= {MAX_LATENCY_MS}ms 的存活 IP，跳过更新 {out_name}。")
+            print(f"⚠️ 警告：[{src_name}] 本次无 <= {max_latency}ms 的存活 IP，跳过更新 {out_name}。")
 
     update_gist_files(output_payload)
