@@ -162,7 +162,6 @@ def update_gist_files(files_payload):
     print(f"✅ 成功批量更新 Gist 输出文件: {list(files_payload.keys())}")
 
 if __name__ == "__main__":
-    # 如果两个开关全关，直接退出，连 Gist API 都不用请求
     if not any(t[0] for t in TASKS):
         print("⏸️ 所有测速任务均已关闭（ENABLE_AL=False 且 ENABLE_BWG=False），脚本直接结束。")
         exit(0)
@@ -196,7 +195,8 @@ if __name__ == "__main__":
         valid_results.sort(key=lambda x: x[0])
 
         top_results = valid_results[:top_limit]
-        valid_ips = [item[1] for item in top_results]
+        # 从 01 开始按排序顺序递增编号，例如：8.210.25.237:20201#阿里优选01
+        valid_ips = [f"{item[1]}{idx:02d}" for idx, item in enumerate(top_results, start=1)]
 
         print(f"[{src_name}] 测速完成！合格存活: {len(valid_results)} 个，截取前 {len(valid_ips)} 个写入 {out_name}")
 
