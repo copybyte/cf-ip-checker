@@ -16,7 +16,7 @@ VLESS_URI = os.environ["VLESS_URI"].strip()
 # 1. 最大允许延迟阈值（毫秒）
 MAX_LATENCY_MS = 500
 # 2. 按延迟从低到高排序后，最多截取输出前多少个节点（可随意修改，如 30、50、100）
-TOP_LIMIT = 100
+TOP_LIMIT = 3000
 # 3. 原始原料文件名（只读，绝对不改动）
 SOURCE_FILENAME = "all_ip.txt"
 # 4. 测速筛选后单独生成的新文件名
