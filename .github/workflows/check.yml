@@ -23,7 +23,7 @@ jobs:
 
       - name: Download Xray-core
         run: |
-          wget -q https://github.com
+          curl -L -f -sS --retry 3 -o Xray-linux-64.zip https://github.com
           unzip -q Xray-linux-64.zip xray
           chmod +x xray
 
