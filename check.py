@@ -196,7 +196,7 @@ if __name__ == "__main__":
 
         top_results = valid_results[:top_limit]
         # 从 01 开始按排序顺序递增编号，例如：8.210.25.237:20201#阿里优选01
-        valid_ips = [f"{item[1]}{idx:02d}" for idx, item in enumerate(top_results, start=1)]
+        valid_ips = [f"{item[1]}-{idx:02d}" for idx, item in enumerate(top_results, start=1)]
 
         print(f"[{src_name}] 测速完成！合格存活: {len(valid_results)} 个，截取前 {len(valid_ips)} 个写入 {out_name}")
 
