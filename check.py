@@ -8,22 +8,25 @@ import subprocess
 import requests
 from concurrent.futures import ThreadPoolExecutor
 
-# ================= 直接在这里修改数量变量 =================
-AL_LIMIT = 15      # 阿里优选截取前多少个
-BWG_LIMIT = 35     # 搬瓦工优选截取前多少个
+# ================= 直接在这里修改开关和数量变量 =================
+ENABLE_AL = True     # 阿里优选测速开关：True = 开启测速，False = 关闭（跳过不测）
+ENABLE_BWG = True    # 搬瓦工优选测速开关：True = 开启测速，False = 关闭（跳过不测）
 
-AL_MAX_MS = 2500   # 阿里优选最大允许延迟 (ms)
-BWG_MAX_MS = 500   # 搬瓦工优选最大允许延迟 (ms)
-# ========================================================
+AL_LIMIT = 30        # 阿里优选截取前多少个
+BWG_LIMIT = 50       # 搬瓦工优选截取前多少个
+
+AL_MAX_MS = 1500     # 阿里优选最大允许延迟 (ms)
+BWG_MAX_MS = 500     # 搬瓦工优选最大允许延迟 (ms)
+# ===============================================================
 
 GIST_ID = os.environ["GIST_ID"].strip()
 GH_TOKEN = os.environ["GH_TOKEN"].strip()
 VLESS_URI = os.environ["VLESS_URI"].strip()
 
-# 任务列表：("只读源文件名", "测速输出文件名", "默认备注前缀", 最大延迟上限ms, 截取最优数量)
+# 任务列表：(开关状态, "只读源文件名", "测速输出文件名", "默认备注前缀", 最大延迟上限ms, 截取最优数量)
 TASKS = [
-    ("al_ip", "al_valid.txt", "#阿里优选", AL_MAX_MS, AL_LIMIT),
-    ("bwg_ip", "bwg_valid.txt", "#瓦工优选", BWG_MAX_MS, BWG_LIMIT)
+    (ENABLE_AL, "al_ip", "al_valid.txt", "#阿里优选", AL_MAX_MS, AL_LIMIT),
+    (ENABLE_BWG, "bwg_ip", "bwg_valid.txt", "#瓦工优选", BWG_MAX_MS, BWG_LIMIT)
 ]
 
 HEADERS = {
@@ -151,6 +154,7 @@ def get_all_gist_files():
 
 def update_gist_files(files_payload):
     if not files_payload:
+        print("ℹ️ 本次没有任何开启的任务产生了有效更新，跳过写入 Gist。")
         return
     payload = {"files": files_payload}
     res = requests.patch(GIST_API_URL, headers=HEADERS, json=payload, timeout=15)
@@ -158,12 +162,21 @@ def update_gist_files(files_payload):
     print(f"✅ 成功批量更新 Gist 输出文件: {list(files_payload.keys())}")
 
 if __name__ == "__main__":
+    # 如果两个开关全关，直接退出，连 Gist API 都不用请求
+    if not any(t[0] for t in TASKS):
+        print("⏸️ 所有测速任务均已关闭（ENABLE_AL=False 且 ENABLE_BWG=False），脚本直接结束。")
+        exit(0)
+
     gist_files = get_all_gist_files()
     output_payload = {}
 
-    for src_name, out_name, default_remark, max_latency, top_limit in TASKS:
+    for is_enabled, src_name, out_name, default_remark, max_latency, top_limit in TASKS:
+        if not is_enabled:
+            print(f"\n⏸️ 跳过测速：[{src_name}] 开关已设为关闭 (False)")
+            continue
+
         if src_name not in gist_files:
-            print(f"⚠️ 跳过：Gist 中未找到源文件 {src_name}")
+            print(f"\n⚠️ 跳过：Gist 中未找到源文件 {src_name}")
             continue
 
         raw_lines = gist_files[src_name]["content"].splitlines()
