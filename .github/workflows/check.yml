@@ -17,11 +17,14 @@ jobs:
         with:
           python-version: '3.11'
 
-      - name: Install dependencies and core
+      - name: Install dependencies and Xray
+        env:
+          GH_TOKEN: ${{ secrets.GH_TOKEN }}
         run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y -qq v2ray
           pip install -q requests pysocks
+          gh release download -R XTLS/Xray-core -p "Xray-linux-64.zip"
+          unzip -q Xray-linux-64.zip xray
+          chmod +x xray
 
       - name: Run VLESS Speedtest and Update Gist
         env:
