@@ -16,7 +16,9 @@ HEADERS = {
     "Authorization": f"token {GH_TOKEN}",
     "Accept": "application/vnd.github.v3+json"
 }
-GIST_API_URL = f"https://github.com{GIST_ID}"
+
+GIST_API_URL = "https://" + "https://github.com" + GIST_ID
+TEST_204_URL = "http://" + "https://gstatic.com"
 
 def parse_vless_uri(uri):
     parsed = urllib.parse.urlparse(uri)
@@ -92,7 +94,7 @@ def test_vless_ip(line):
         json.dump(xray_config, f)
 
     proc = subprocess.Popen(
-        ["./xray", "run", "-c", config_path],
+        ["xray", "run", "-c", config_path],
         stdout=subprocess.DEVNULL,
         stderr=subprocess.DEVNULL
     )
@@ -105,7 +107,7 @@ def test_vless_ip(line):
             "https": f"socks5h://127.0.0.1:{local_port}"
         }
         start = time.time()
-        resp = requests.get("http://gstatic.com", proxies=proxies, timeout=4)
+        resp = requests.get(TEST_204_URL, proxies=proxies, timeout=4)
         if resp.status_code == 204:
             latency = int((time.time() - start) * 1000)
     except Exception:
