@@ -1,82 +1,140 @@
 import os
 import re
-import ssl
+import json
+import time
 import socket
+import urllib.parse
+import subprocess
 import requests
 from concurrent.futures import ThreadPoolExecutor
 
-GIST_ID = os.environ["GIST_ID"]
-GH_TOKEN = os.environ["GH_TOKEN"]
-CF_DOMAIN = os.environ["CF_DOMAIN"]
+GIST_ID = os.environ["GIST_ID"].strip()
+GH_TOKEN = os.environ["GH_TOKEN"].strip()
+VLESS_URI = os.environ["VLESS_URI"].strip()
 
 HEADERS = {
     "Authorization": f"token {GH_TOKEN}",
     "Accept": "application/vnd.github.v3+json"
 }
+GIST_API_URL = f"https://github.com{GIST_ID}"
 
-def get_gist_lines():
-    url = f"https://github.com{GIST_ID}"
-    res = requests.get(url, headers=HEADERS, timeout=15)
-    res.raise_for_status()
-    content = res.json()["files"]["ip.txt"]["content"]
-    return content.splitlines()
+def parse_vless_uri(uri):
+    parsed = urllib.parse.urlparse(uri)
+    uuid = parsed.username
+    default_host = parsed.hostname
+    params = dict(urllib.parse.parse_qsl(parsed.query))
+    return {
+        "uuid": uuid,
+        "path": params.get("path", "/"),
+        "host": params.get("host", default_host),
+        "sni": params.get("sni", params.get("host", default_host)),
+        "fp": params.get("fp", "chrome"),
+        "alpn": params.get("alpn", "http/1.1").split(",") if params.get("alpn") else ["http/1.1"]
+    }
 
-def check_proxy_ip(line):
+VLESS_INFO = parse_vless_uri(VLESS_URI)
+
+def get_free_port():
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+        s.bind(("127.0.0.1", 0))
+        return s.getsockname()[1]
+
+def test_vless_ip(line):
     line = line.strip()
     if not line or line.startswith("#"):
         return None
     
-    # 提取 IP, 端口, 备注
     match = re.match(r"^([^:#\s]+):(\d+)(.*)$", line)
     if not match:
         return None
     
     ip, port_str, remark = match.groups()
     port = int(port_str)
-    
-    # 自动过滤掉不支持 TLS 的 80 端口
     if port == 80:
         return None
 
-    # 发起真实 TLS + HTTP 探测，验证能否正常反代你的 CF 域名
+    local_port = get_free_port()
+    xray_config = {
+        "log": {"loglevel": "none"},
+        "inbounds": [{
+            "port": local_port,
+            "listen": "127.0.0.1",
+            "protocol": "socks",
+            "settings": {"udp": False}
+        }],
+        "outbounds": [{
+            "protocol": "vless",
+            "settings": {
+                "vnext": [{
+                    "address": ip,
+                    "port": port,
+                    "users": [{"id": VLESS_INFO["uuid"], "encryption": "none"}]
+                }]
+            },
+            "streamSettings": {
+                "network": "ws",
+                "security": "tls",
+                "tlsSettings": {
+                    "serverName": VLESS_INFO["sni"],
+                    "allowInsecure": True,
+                    "fingerprint": VLESS_INFO["fp"],
+                    "alpn": VLESS_INFO["alpn"]
+                },
+                "wsSettings": {
+                    "path": VLESS_INFO["path"],
+                    "headers": {"Host": VLESS_INFO["host"]}
+                }
+            }
+        }]
+    }
+
+    config_path = f"/tmp/xray_{local_port}.json"
+    with open(config_path, "w") as f:
+        json.dump(xray_config, f)
+
+    proc = subprocess.Popen(
+        ["./xray", "run", "-c", config_path],
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL
+    )
+    
+    latency = -1
     try:
-        context = ssl.create_default_context()
-        context.check_hostname = False
-        context.verify_mode = ssl.CERT_NONE
-        
-        with socket.create_connection((ip, port), timeout=3) as sock:
-            with context.wrap_socket(sock, server_hostname=CF_DOMAIN) as ssock:
-                req = (
-                    f"GET / HTTP/1.1\r\n"
-                    f"Host: {CF_DOMAIN}\r\n"
-                    f"User-Agent: Mozilla/5.0\r\n"
-                    f"Connection: close\r\n\r\n"
-                ).encode()
-                ssock.sendall(req)
-                resp = ssock.recv(512).decode("utf-8", errors="ignore")
-                # 只要收到 Cloudflare 返回的有效 HTTP 状态码即判定存活
-                if any(code in resp for code in ["HTTP/1.1 200", "HTTP/1.1 400", "HTTP/1.1 404", "HTTP/1.1 101", "HTTP/1.1 301", "HTTP/1.1 302"]):
-                    return f"{ip}:{port}{remark}"
+        # 等待 Xray 本地端口就绪
+        time.sleep(0.3)
+        proxies = {
+            "http": f"socks5h://127.0.0.1:{local_port}",
+            "https": f"socks5h://127.0.0.1:{local_port}"
+        }
+        start = time.time()
+        resp = requests.get("http://gstatic.com", proxies=proxies, timeout=4)
+        if resp.status_code == 204:
+            latency = int((time.time() - start) * 1000)
     except Exception:
-        pass
+        latency = -1
+    finally:
+        proc.terminate()
+        proc.wait()
+        if os.path.exists(config_path):
+            os.remove(config_path)
+
+    if latency != -1:
+        return (latency, f"{ip}:{port}{remark}")
     return None
 
-def update_gist(valid_lines):
-    url = f"https://github.com{GIST_ID}"
-    payload = {
-        "files": {
-            "ip.txt": {
-                "content": "\n".join(valid_lines)
-            }
-        }
-    }
-    res = requests.patch(url, headers=HEADERS, json=payload, timeout=15)
+def get_gist_lines():
+    res = requests.get(GIST_API_URL, headers=HEADERS, timeout=15)
     res.raise_for_status()
-    print(f"成功更新 Gist！当前存活 IP 数量: {len(valid_lines)}")
+    return res.json()["files"]["ip.txt"]["content"].splitlines()
+
+def update_gist(valid_lines):
+    payload = {"files": {"ip.txt": {"content": "\n".join(valid_lines)}}}
+    res = requests.patch(GIST_API_URL, headers=HEADERS, json=payload, timeout=15)
+    res.raise_for_status()
+    print(f"成功更新 Gist！当前真连接存活 IP 数: {len(valid_lines)}")
 
 if __name__ == "__main__":
     raw_lines = get_gist_lines()
-    # 去重（按 IP:端口 去重）
     seen = set()
     unique_lines = []
     for l in raw_lines:
@@ -85,15 +143,19 @@ if __name__ == "__main__":
             seen.add(key)
             unique_lines.append(l)
 
-    print(f"去重后待检测总数: {len(unique_lines)}")
+    print(f"开始对 {len(unique_lines)} 个去重节点进行真实 VLESS 连通性测速...")
     
-    with ThreadPoolExecutor(max_workers=50) as executor:
-        results = list(executor.map(check_proxy_ip, unique_lines))
+    # 20 线程并发启动 Xray 进行真连接测试
+    with ThreadPoolExecutor(max_workers=20) as executor:
+        results = list(executor.map(test_vless_ip, unique_lines))
     
-    valid_ips = [r for r in results if r is not None]
+    valid_results = [r for r in results if r is not None]
+    # 按真连接延迟从低到高排序
+    valid_results.sort(key=lambda x: x[0])
     
-    # 防止网络异常导致误清空整个列表，只有存活数大于 0 才更新
+    valid_ips = [item[1] for item in valid_results]
+    
     if valid_ips:
         update_gist(valid_ips)
     else:
-        print("警告：本次检测无存活 IP，跳过更新以防清空列表。")
+        print("警告：本次无存活 IP（全为 -1），跳过更新以防清空列表。")
