@@ -1,9 +1,6 @@
 name: Auto VLESS IP Checker
 
 on:
-  schedule:
-    # 每天 UTC 23:17 自动运行
-    - cron: '17 23 * * *'
   workflow_dispatch:
 
 # 赋予工作流向当前仓库提交记录的权限（用于防 60 天休眠）
