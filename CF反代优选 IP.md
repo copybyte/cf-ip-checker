@@ -59,7 +59,7 @@
 2. **创建核心测速脚本 `check.py`**：
    - 在仓库根目录新建 `check.py`（实现读取 `al_ip` 与 `bwg_ip` -> 调用 Xray 并发真连接测速 -> 剔除 `-1` 及超阈值节点 -> 附带实测毫秒备注并按延迟排序截取前 100 个 -> 独立生成 `al_valid.txt` 和 `bwg_valid.txt`）：
 
-见.checker.py
+见check.py
 ```
 
 请谨慎使用此类代码。
@@ -67,7 +67,7 @@
 1. **创建定时工作流 `.github/workflows/check.yml`**：
    - 在仓库创建 `.github/workflows/check.yml`（每 12 小时自动运行，并在结束后自动清理工作区）：
 
-见yml
+见check.yml
 
 ------
 
