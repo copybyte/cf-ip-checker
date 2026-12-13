@@ -9,7 +9,7 @@ from concurrent.futures import ThreadPoolExecutor
 import requests
 
 # ================= 直接在这里修改开关和数量变量 =================
-ENABLE_AL = True      # 阿里优选测速开关：True = 开启测速，False = 关闭（跳过不测）
+ENABLE_AL = False      # 阿里优选测速开关：True = 开启测速，False = 关闭（跳过不测）
 ENABLE_BWG = True      # 搬瓦工优选测速开关：True = 开启测速，False = 关闭（跳过不测）
 
 AL_LIMIT = 10          # 阿里优选保存数量（删最低延迟1个后最多取10个，最大999）
@@ -173,7 +173,6 @@ def test_vless_ip(args):
 
     if 0 < latency <= max_latency:
         clean_tag = normalize_remark(remark, default_remark)
-        print(f"[保留] {ip}:{port}#{clean_tag}~{ip} (实测: {latency}ms)")
         return (latency, ip, port, clean_tag)
     return None
 
@@ -186,7 +185,7 @@ def get_all_gist_files() -> dict:
 
 def update_gist_files(files_payload: dict) -> None:
     if not files_payload:
-        print("ℹ️ 本次没有任何开启的任务产生合格 IP，跳过写入 Gist，旧文件保持不变。")
+        print("ℹ️ 本次没有任何开启的任务产生可保存 IP，跳过写入 Gist，旧文件保持不变。")
         return
     payload = {"files": files_payload}
     res = requests.patch(GIST_API_URL, headers=HEADERS, json=payload, timeout=15)
@@ -223,38 +222,40 @@ if __name__ == "__main__":
         effective_limit = max(0, min(top_limit, 999))
         print(
             f"\n--- 开始测速 [{src_name}] -> [{out_name}] "
-            f"(上限 {max_latency}ms，排序后删最低延迟1个再保存 {effective_limit} 个，编号 01~999)，去重共 {len(unique_tasks)} 个 ---"
+            f"(上限 {max_latency}ms，排序后仅在保存时剔除第1个，再取前 {effective_limit} 个，编号 01~999)，去重共 {len(unique_tasks)} 个 ---"
         )
         with ThreadPoolExecutor(max_workers=MAX_WORKERS) as executor:
             results = list(executor.map(test_vless_ip, unique_tasks))
 
-        valid_results = [r for r in results if r is not None]
-        # 1. 按延迟升序排序
-        valid_results.sort(key=lambda x: x[0])
+        # 1. 收集所有测速合格 IP（不删除）
+        all_qualified = [r for r in results if r is not None]
 
-        # 2. 删掉延迟最低的那一个，并打印其 IP 信息
-        if valid_results:
-            dropped_lat, dropped_ip, dropped_port, dropped_tag = valid_results[0]
+        # 2. 按延迟从小到大排序，并在控制台打印排序后的所有结果
+        sorted_qualified = sorted(all_qualified, key=lambda x: x[0])
+        print(f"\n📊 [{src_name}] 所有结果按延迟从小到大排序（共 {len(sorted_qualified)} 个）：")
+        for rank, (lat, ip, port, _) in enumerate(sorted_qualified, start=1):
+            print(f"  #{rank}: {ip}:{port} (实测: {lat}ms)")
+
+        # 3. 仅在最后保存前剔除排序后的第 1 个（延迟最低），并打印其信息
+        if sorted_qualified:
+            dropped_lat, dropped_ip, dropped_port, _ = sorted_qualified[0]
             print(
-                f"🗑️ [{src_name}] 已剔除延迟最低节点: {dropped_ip}:{dropped_port} "
-                f"(标签: {dropped_tag}, 实测延迟: {dropped_lat}ms)"
+                f"🗑️ [{src_name}] 保存前已剔除第1个（延迟最低）: {dropped_ip}:{dropped_port} "
+                f"(实测: {dropped_lat}ms)"
             )
-            after_drop_lowest = valid_results[1:]
+            save_candidates = sorted_qualified[1:][:effective_limit]
         else:
-            after_drop_lowest = []
+            save_candidates = []
 
-        # 3. 保存最多 effective_limit 个（阿里 10 个，搬瓦工 36 个）
-        top_results = after_drop_lowest[:effective_limit]
-
-        # 样式：IP:端口#瓦工LA01~IP（编号 01~999）
+        # 4. 仅在最后保存文本时拼接：IP:端口#瓦工LA01~IP（编号 01~999）
         valid_ips = [
             f"{ip}:{port}#{tag}{idx:02d}~{ip}"
-            for idx, (_, ip, port, tag) in enumerate(top_results, start=1)
+            for idx, (_, ip, port, tag) in enumerate(save_candidates, start=1)
         ]
 
         print(
-            f"[{src_name}] 测速完成！合格存活: {len(valid_results)} 个，"
-            f"删最低延迟后剩 {len(after_drop_lowest)} 个，最终保存 {len(valid_ips)} 个"
+            f"[{src_name}] 测速完成！合格存活: {len(all_qualified)} 个，"
+            f"保存前剔除第1个后最终保存 {len(valid_ips)} 个"
         )
 
         if valid_ips:
