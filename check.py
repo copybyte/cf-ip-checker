@@ -247,9 +247,9 @@ if __name__ == "__main__":
         else:
             save_candidates = []
 
-        # 4. 仅在最后保存文本时拼接：IP:端口#瓦工LA01~IP（编号 01~999）
+        # 4. 仅在最后保存文本时拼接：IP:端口#瓦工LA03（无 ~IP，编号 01~999）
         valid_ips = [
-            f"{ip}:{port}#{tag}{idx:02d}~{ip}"
+            f"{ip}:{port}#{tag}{idx:02d}"
             for idx, (_, ip, port, tag) in enumerate(save_candidates, start=1)
         ]
 
