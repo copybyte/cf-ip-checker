@@ -499,7 +499,7 @@ if __name__ == "__main__":
 
         # 4. 保存文本样式：IP:端口#瓦工LA02~216.24.189.100
         valid_ips = [
-            f"{ip}:{port}#{tag}{idx:02d}~{ip}"
+            f"{ip}:{port}#{tag}{idx:02d}～{ip}"
             for idx, (_, ip, port, tag) in enumerate(save_candidates, start=1)
         ]
 
