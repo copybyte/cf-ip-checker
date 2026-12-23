@@ -40,22 +40,22 @@ on:
 3. 点击 **编辑代码**，清空默认内容并粘贴以下代码（请根据实际情况核对用户名、仓库名及工作流文件名）：
 
 ```javascript
+const URL =
+  "https://api.github.com/repos/copybyte/cf-ip-checker/actions/workflows/check.yml/dispatches";
+
 export default {
   async scheduled(event, env, ctx) {
-    const apiBase = "https://api." + "github.com";
-    const url = `${apiBase}/repos/copybyte/cf-ip-checker/actions/workflows/check.yml/dispatches`;
-    
-    const response = await fetch(url, {
+    const res = await fetch(URL, {
       method: "POST",
       headers: {
-        "Accept": "application/vnd.github+json",
-        "Authorization": `Bearer ${env.GH_TOKEN}`,
-        "User-Agent": "Cloudflare-Worker"
+        Accept: "application/vnd.github+json",
+        Authorization: `Bearer ${env.GH_TOKEN}`,
+        "User-Agent": "Cloudflare-Worker",
       },
-      body: JSON.stringify({ ref: "main" })
+      body: JSON.stringify({ ref: "main" }),
     });
-    console.log("GitHub API 状态码:", response.status);
-  }
+    console.log(res.status, await res.text());
+  },
 };
 ```
 
