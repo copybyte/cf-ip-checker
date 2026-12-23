@@ -81,20 +81,15 @@
 | `VLESS_URI` | 从 3x-ui 面板导出的原始 `vless://` 链接 | `vless://uuid@domain:443?encryption=none...` |
 
 ### 2. 核心测速脚本 `check.py`
-在仓库根目录创建 `check.py`：
-
-```python
-
+在仓库根目录创建：
 ```
-
+check.py
+```
 ### 3. 定时工作流 `.github/workflows/check.yml`
-在仓库创建 `.github/workflows/check.yml`：
-
-```yaml
-
-
+在仓库创建：
+``
+.github/workflows/check.yml
 ```
-
 ---
 
 ## 五、 EDtunnel 与 Clash 客户端接入
@@ -108,24 +103,7 @@
 • 搬瓦工洛杉矶优选直链：
  https://gist.githubusercontent.com/<用户名>/<GIST_ID>/raw/bwg_valid.txt   
 
-2. Clash 推荐配置
-
-• 订阅更新：在 Clash 订阅管理中设置 12 小时自动更新一次。
-• 策略组选择：
-	• 阿里香港池：推荐使用 ♻️ 自动选择（url-test）（容差建议设 150ms），由本地客户端自动锁定国内直连延迟最低的节点。
-	• 搬瓦工美西池：推荐使用 🔯 故障转移（fallback），按排序死磕延迟最低的优质专线节点，断流时自动顺延切换
-
-
-
-
-
-
-
-
-
-
-
-
+---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 
 # 使用 Cloudflare Workers 实现 GitHub Actions 准时定时触发
