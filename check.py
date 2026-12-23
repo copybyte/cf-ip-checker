@@ -3,11 +3,11 @@ import re
 import json
 import time
 import socket
+import threading
 import urllib.parse
 import subprocess
 from concurrent.futures import ThreadPoolExecutor
 import requests
-import threading
 
 # ================= 直接在这里修改开关和数量变量 =================
 ENABLE_AL = False       # 阿里优选测速开关：True = 开启测速，False = 关闭（跳过不测）
@@ -51,6 +51,8 @@ def parse_vless_uri(uri: str) -> dict:
     raw_path = urllib.parse.unquote(params.get("path", "/"))
     raw_host = urllib.parse.unquote(params.get("host", default_host))
     raw_sni = urllib.parse.unquote(params.get("sni", raw_host))
+    # 只打印节点类型，不含敏感信息（本脚本只支持 ws + tls）
+    print(f"节点类型: network={params.get('type')}, security={params.get('security')}")
     return {
         "uuid": uuid,
         "path": raw_path,
@@ -60,6 +62,20 @@ def parse_vless_uri(uri: str) -> dict:
 
 
 VLESS_INFO = parse_vless_uri(VLESS_URI)
+
+# ---------- 错误记录（只保留前 8 条） ----------
+ERR_LOCK = threading.Lock()
+ERR_SAMPLES = []
+
+
+def record_err(msg: str) -> None:
+    for secret in (VLESS_INFO["uuid"], VLESS_INFO["sni"],
+                   VLESS_INFO["host"], VLESS_INFO["path"]):
+        if secret and len(secret) > 1:
+            msg = msg.replace(secret, "***")
+    with ERR_LOCK:
+        if len(ERR_SAMPLES) < 8:
+            ERR_SAMPLES.append(msg)
 
 
 def get_free_port() -> int:
@@ -85,15 +101,6 @@ def normalize_remark(raw_remark: str, default_remark: str) -> str:
     return chosen or "节点"
 
 
-
-# 新增
-ERR_LOCK = threading.Lock()
-ERR_SAMPLES = []
-def record_err(msg: str) -> None:
-    with ERR_LOCK:
-        if len(ERR_SAMPLES) < 8:
-            ERR_SAMPLES.append(msg)
-            
 def test_vless_ip(args):
     line, default_remark, max_latency = args
     line = line.strip()
@@ -109,8 +116,9 @@ def test_vless_ip(args):
 
     local_port = get_free_port()
     config_path = f"/tmp/xray_{local_port}_{os.getpid()}.json"
+    log_path = config_path + ".log"
     xray_config = {
-        "log": {"loglevel": "error"},
+        "log": {"loglevel": "info"},
         "inbounds": [
             {
                 "port": local_port,
@@ -152,32 +160,41 @@ def test_vless_ip(args):
 
     proc = None
     latency = -1
+    reason = "未知"
     try:
-        proc = subprocess.Popen(
-            [XRAY_BIN, "run", "-c", config_path],
-            stdout=subprocess.DEVNULL,
-            stderr=subprocess.DEVNULL,
-        )
+        with open(log_path, "w") as log:
+            proc = subprocess.Popen(
+                [XRAY_BIN, "run", "-c", config_path],
+                stdout=log,
+                stderr=subprocess.STDOUT,
+            )
         time.sleep(0.4)
         if proc.poll() is not None:
-            return None
-
-        proxies = {
-            "http": f"socks5h://127.0.0.1:{local_port}",
-            "https": f"socks5h://127.0.0.1:{local_port}",
-        }
-        with requests.Session() as session:
-            start = time.perf_counter()
-            resp = session.get(TEST_204_URL, proxies=proxies, timeout=REQUEST_TIMEOUT)
-            if resp.status_code == 204:
-                latency = int((time.perf_counter() - start) * 1000)
-    except Exception:
-        latency = -1
+            reason = f"Xray 启动即退出，代码 {proc.returncode}"
+        else:
+            proxies = {
+                "http": f"socks5h://127.0.0.1:{local_port}",
+                "https": f"socks5h://127.0.0.1:{local_port}",
+            }
+            with requests.Session() as session:
+                start = time.perf_counter()
+                resp = session.get(TEST_204_URL, proxies=proxies, timeout=REQUEST_TIMEOUT)
+                reason = f"HTTP {resp.status_code}"
+                if resp.status_code == 204:
+                    latency = int((time.perf_counter() - start) * 1000)
+    except Exception as e:
+        reason = f"{type(e).__name__}: {e}"
     finally:
         stop_process(proc)
-        if os.path.exists(config_path):
+        if latency < 0:
+            tail = ""
+            if os.path.exists(log_path):
+                with open(log_path, errors="replace") as f:
+                    tail = f.read()[-800:]
+            record_err(f"{ip}:{port} | {reason}\n{tail}")
+        for p in (config_path, log_path):
             try:
-                os.remove(config_path)
+                os.remove(p)
             except OSError:
                 pass
 
@@ -208,6 +225,8 @@ if __name__ == "__main__":
         print("⏸️ 所有测速任务均已关闭（ENABLE_AL=False 且 ENABLE_BWG=False），脚本直接结束。")
         raise SystemExit(0)
 
+    subprocess.run([XRAY_BIN, "version"], check=False)
+
     gist_files = get_all_gist_files()
     output_payload = {}
 
@@ -234,11 +253,17 @@ if __name__ == "__main__":
             f"\n--- 开始测速 [{src_name}] -> [{out_name}] "
             f"(上限 {max_latency}ms，排序后取前 {effective_limit} 个)，去重共 {len(unique_tasks)} 个 ---"
         )
+        ERR_SAMPLES.clear()
         with ThreadPoolExecutor(max_workers=MAX_WORKERS) as executor:
             results = list(executor.map(test_vless_ip, unique_tasks))
 
         # 1. 收集所有测速合格 IP
         all_qualified = [r for r in results if r is not None]
+
+        # 一个都没通时打印失败样本
+        if not all_qualified:
+            for msg in ERR_SAMPLES:
+                print("❌", msg)
 
         # 2. 按延迟从小到大排序，并在控制台打印排序后的所有结果
         sorted_qualified = sorted(all_qualified, key=lambda x: x[0])
