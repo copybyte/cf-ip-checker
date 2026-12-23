@@ -13,8 +13,8 @@ import requests
 ENABLE_AL = False       # 阿里优选测速开关：True = 开启测速，False = 关闭（跳过不测）
 ENABLE_BWG = True      # 搬瓦工优选测速开关：True = 开启测速，False = 关闭（跳过不测）
 
-AL_LIMIT = 10          # 阿里优选保存数量
-BWG_LIMIT = 36         # 搬瓦工优选保存数量
+AL_LIMIT = 8          # 阿里优选保存数量
+BWG_LIMIT = 32         # 搬瓦工优选保存数量
 
 AL_MAX_MS = 2500       # 阿里优选最大允许延迟 (ms)
 BWG_MAX_MS = 500       # 搬瓦工优选最大允许延迟 (ms)
