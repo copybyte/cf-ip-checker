@@ -16,7 +16,7 @@ AL_LIMIT = 10          # 阿里优选保存数量
 BWG_LIMIT = 36         # 搬瓦工优选保存数量
 
 AL_MAX_MS = 2500       # 阿里优选最大允许延迟 (ms)
-BWG_MAX_MS = 500       # 搬瓦工优选最大允许延迟 (ms)
+BWG_MAX_MS = 5000       # 搬瓦工优选最大允许延迟 (ms)
 
 MAX_WORKERS = 15       # 并发线程数
 REQUEST_TIMEOUT = 3.0  # 单次测速超时时间 (秒)
