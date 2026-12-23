@@ -1,4 +1,4 @@
-# VLESS 反代优选 IP 全自动巡检与分发系统 (`CF-ProxyIP-AutoPipeline`)
+# VLESS 反代优选 IP 自动测速巡检
 
 > 基于 **FOFA 精准挖掘 + GitHub Gist 双源托管 + GitHub Actions 云端 Xray 真连接测速** 的全自动节点保活流水线。实现零本地干预、自动剔除失效（`-1`）及高延迟节点、按真连接延迟排序并定时分发至 EDtunnel / Clash。
 
