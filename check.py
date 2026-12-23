@@ -131,13 +131,10 @@ def test_vless_ip(args):
             {
                 "protocol": "vless",
                 "settings": {
-                    "vnext": [
-                        {
-                            "address": ip,
-                            "port": port,
-                            "users": [{"id": VLESS_INFO["uuid"], "encryption": "none"}],
-                        }
-                    ]
+                    "address": ip,
+                    "port": port,
+                    "id": VLESS_INFO["uuid"],
+                    "encryption": "none",
                 },
                 "streamSettings": {
                     "network": "ws",
@@ -148,7 +145,7 @@ def test_vless_ip(args):
                     },
                     "wsSettings": {
                         "path": VLESS_INFO["path"],
-                        "headers": {"Host": VLESS_INFO["host"]},
+                        "host": VLESS_INFO["host"],
                     },
                 },
             }
