@@ -87,10 +87,9 @@ check.py
 ```
 ### 3. 定时工作流 `.github/workflows/check.yml`
 在仓库创建：
-``
+```
 .github/workflows/check.yml
 ```
----
 
 ## 五、 EDtunnel 与 Clash 客户端接入
 
