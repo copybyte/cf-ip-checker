@@ -26,7 +26,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release download -R XTLS/Xray-core -p "Xray-linux-64.zip"
+          gh release download v26.12.22 -R XTLS/Xray-core -p "Xray-linux-64.zip"
           unzip -q Xray-linux-64.zip xray
           chmod +x xray
 
