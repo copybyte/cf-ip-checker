@@ -2,6 +2,12 @@ name: Auto VLESS IP Checker
 
 on:
   workflow_dispatch:
+    inputs:
+      xray_version:
+        description: "Xray 版本号（如 v26.12.22，填 latest 用最新正式版）"
+        required: true
+        default: "v26.12.22"
+        type: string
 
 # 赋予工作流向当前仓库提交记录的权限（用于防 60 天休眠）
 permissions:
@@ -25,8 +31,13 @@ jobs:
       - name: Download Xray-core
         env:
           GH_TOKEN: ${{ github.token }}
+          XRAY_VERSION: ${{ inputs.xray_version }}
         run: |
-          gh release download v26.12.22 -R XTLS/Xray-core -p "Xray-linux-64.zip"
+          if [ "$XRAY_VERSION" = "latest" ]; then
+            gh release download -R XTLS/Xray-core -p "Xray-linux-64.zip"
+          else
+            gh release download "$XRAY_VERSION" -R XTLS/Xray-core -p "Xray-linux-64.zip"
+          fi
           unzip -q Xray-linux-64.zip xray
           chmod +x xray
 
