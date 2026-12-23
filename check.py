@@ -7,6 +7,7 @@ import urllib.parse
 import subprocess
 from concurrent.futures import ThreadPoolExecutor
 import requests
+import threading
 
 # ================= 直接在这里修改开关和数量变量 =================
 ENABLE_AL = False       # 阿里优选测速开关：True = 开启测速，False = 关闭（跳过不测）
@@ -84,6 +85,15 @@ def normalize_remark(raw_remark: str, default_remark: str) -> str:
     return chosen or "节点"
 
 
+
+# 新增
+ERR_LOCK = threading.Lock()
+ERR_SAMPLES = []
+def record_err(msg: str) -> None:
+    with ERR_LOCK:
+        if len(ERR_SAMPLES) < 8:
+            ERR_SAMPLES.append(msg)
+            
 def test_vless_ip(args):
     line, default_remark, max_latency = args
     line = line.strip()
