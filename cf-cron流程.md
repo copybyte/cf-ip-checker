@@ -74,7 +74,7 @@ export default {
 - **值**：粘贴第二步生成的 GitHub Token
 - 点击 **部署/保存**。
 
-### 2. 设置 Cron 定时触发
+### 2. 设置 Cron 定时触发（更改时间后，需要等15分钟生效）
 - 找到 **触发器事件（Trigger Events）** -> 点击 **添加 Cron 触发器**。
 - 输入 Cron 表达式（注意：**Cloudflare 统一使用 UTC 时间**）：
   ```text
