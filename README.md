@@ -1,7 +1,7 @@
 #  Xray自动测速反代Cloudflare的IP
 > 基于 **FOFA 精准挖掘 + GitHub Gist 托管 + GitHub Actions 云端 Xray 真连接测速** 的全自动节点保活流水线。实现零本地干预、自动剔除失效（`-1`）及高延迟节点、按真连接延迟排序并定时分发至 EDtunnel / Clash。
 
-## 一、 FOFA 精准搜素数据
+## 一、 FOFA 精准搜素与数据处理
 
 ### 1. FOFA 搜索语法
 
@@ -17,12 +17,11 @@
   ```text
   (asn="45102" || asn="37963" || asn="134963") && country="CN" && region!="HK" && server=="cloudflare" && port="443"
   ```
-  
 * **搬瓦工美国洛杉矶反代 Cloudflare（排除 80 与 8080 端口）**
   ```text
   asn="25820" && country="US" && city="Los Angeles" && server=="cloudflare" && port!="80" && port!="8080"
   ```
-
+  
 ### 2. Excel / WPS 批量格式化与去重
 将 FOFA 导出或复制的 IP（A 列）与端口（B 列）粘贴进表格，在 C1 输入公式并向下填充，随后使用 **「数据 -> 删除重复值」** 去重：
 * **源文件格式**：
@@ -32,6 +31,7 @@
   ---
 
 ## 二、 GitHub Gist 仓库配置
+
 ### 1. 申请 Personal Access Token
 1. 进入 GitHub **Settings -> Developer settings -> Personal access tokens -> Tokens (classic)**。
 2. 点击 **Generate new token (classic)**，仅勾选 **`gist`** 权限，建议有效期设为 `No expiration`。
@@ -45,18 +45,19 @@
 ---
 
 ### 3. 配置仓库 Secrets
+
 1. 进入 **Settings -> Secrets and variables -> Actions**，添加以下 **5 个 Repository secrets**：
 
-| 名称             | 说明                        |
-| ---------------- | --------------------------- |
-| `GH_TOKEN`       | 需要 `gist` 权限            |
-| `VLESS_URI`      | 节点链接（仅支持 WS + TLS） |
-| `SOURCE_GIST_ID` | 原始 IP 所在 Gist           |
-| `VALID_GIST_ID`  | 粗筛结果 Gist               |
-| `LAST_GIST_ID`   | 最终结果 Gist               |
+| 名称             | 说明                          | 示例值                                      |
+| ---------------- | ---------------------------- |---------------------------------------------|
+| `GH_TOKEN`       |拥有 `gist` 权限的 GitHub Token|`ghp_xxxxxxxxxxxxxxxxxxxx`                   |
+| `VLESS_URI`      | 节点链接（仅支持 WS + TLS）    |`vless://uuid@domain:443?encryption=none...` |
+| `SOURCE_GIST_ID` | 原始 IP 所在 Gist             |`d8ecb83b08be1ec17aaf3e93be07e4d4`           |
+| `VALID_GIST_ID`  | 粗筛结果 Gist                 |`d8ecb83b08be1ec17aaf3e93be07e4d4`           |
+| `LAST_GIST_ID`   | 最终结果 Gist                 |`d8ecb83b08be1ec17aaf3e93be07e4d4`           |
+
 
 ## 4. 现在的流程
-
 ```mermaid
 flowchart LR
     A["SOURCE_GIST_ID<br/>source_*.txt"] -->|scan.py 粗筛| B["VALID_GIST_ID<br/>valid_*.txt"]
