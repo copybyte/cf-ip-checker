@@ -28,11 +28,16 @@
 
 ### 1. FOFA 搜索语法（已排除 80 与 8080 端口）
 
-* **阿里云中国香港反代 Cloudflare（超低延迟）**
+* **阿里云中国香港反代 Cloudflare**
   ```text
   asn="45102" && country="HK" && server=="cloudflare" && port!="80" && port!="8080"
   ```
-
+  
+* **  腾讯云中国大陆（不含香港）反代 Cloudflare**
+  ```text
+ ((asn="45102" || asn="45090" || asn="132203" || asn="141739") && region!="HK" && server=="cloudflare" && port!="80" && port!="8080") && country="CN"
+  ```
+  
 * **搬瓦工美国洛杉矶反代 Cloudflare（CN2 GIA 大带宽专线）**
   ```text
   asn="25820" && country="US" && city="Los Angeles" && server=="cloudflare" && port!="80" && port!="8080"
