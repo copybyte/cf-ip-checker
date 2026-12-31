@@ -3,19 +3,22 @@
 
 ## 一、 FOFA 精准搜素数据
 
-### 1. FOFA 搜索语法（已排除 80 与 8080 端口）
+### 1. FOFA 搜索语法
 
-* **阿里云中国香港反代 Cloudflare**
+* **阿里云中国香港反代 Cloudflare（排除 80 与 8080 端口）**
   ```text
   asn="45102" && country="HK" && server=="cloudflare" && port!="80" && port!="8080"
   ```
-  
-* **阿里云中国大陆（不含香港）反代 Cloudflare**
+* **阿里云中国大陆（不含香港）反代 Cloudflare（排除 80 与 8080 端口）**
   ```text
   (asn="45102" || asn="37963" || asn="134963") && country="CN" && region!="HK" && server=="cloudflare" && port!="80" && port!="8080"
   ```
+  * **阿里云中国大陆（不含香港）反代 Cloudflare（端口为443，用于给域名优选加速）**
+  ```text
+  (asn="45102" || asn="37963" || asn="134963") && country="CN" && region!="HK" && server=="cloudflare" && port="443"
+  ```
   
-* **搬瓦工美国洛杉矶反代 Cloudflare（CN2 GIA 大带宽专线）**
+* **搬瓦工美国洛杉矶反代 Cloudflare（排除 80 与 8080 端口）**
   ```text
   asn="25820" && country="US" && city="Los Angeles" && server=="cloudflare" && port!="80" && port!="8080"
   ```
