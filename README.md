@@ -1,6 +1,5 @@
 # VLESS 反代优选 IP 自动测速
-> 基于 **FOFA 精准挖掘 + GitHub Gist 双源托管 + GitHub Actions 云端 Xray 真连接测速** 的全自动节点保活流水线。实现零本地干预、自动剔除失效（`-1`）及高延迟节点、按真连接延迟排序并定时分发至 EDtunnel / Clash。
-
+> 基于 **FOFA 精准挖掘 + GitHub Gist 托管 + GitHub Actions 云端 Xray 真连接测速** 的全自动节点保活流水线。实现零本地干预、自动剔除失效（`-1`）及高延迟节点、按真连接延迟排序并定时分发至 EDtunnel / Clash。
 
 ## 一、 FOFA 精准搜素数据
 
@@ -36,12 +35,14 @@
 3. 生成后复制保存 `ghp_` 开头的密钥。
 ---
 
+### 2. 创建 Gist 原料库
+1. 访问 `https://gist.github.com`，新建3个私密 Gist（**Create secret gist**）。
+2. 在每个一个 Gist 下创建以下两个**无后缀只读原料文件**，分别存放不同阶段的 IP。
+3. 记录浏览器地址栏末尾的 32 位 **Gist ID**（例如 `d8ecb83b08be1ec17aaf3e93be07e4d4`）。
+---
 
-### 1. 配置仓库 Secrets
-新建一个 **Private（私密）** 仓库，进入 **Settings -> Secrets and variables -> Actions**，添加以下 **3 个 Repository secrets**：
-
-## 2. Secrets 配置
-在 `Settings → Secrets and variables → Actions` 中添加：
+### 3. 配置仓库 Secrets
+1. 进入 **Settings -> Secrets and variables -> Actions**，添加以下 **5 个 Repository secrets**：
 | 名称             | 说明                        |
 | ---------------- | --------------------------- |
 | `GH_TOKEN`       | 需要 `gist` 权限            |
@@ -50,8 +51,20 @@
 | `VALID_GIST_ID`  | 粗筛结果 Gist               |
 | `LAST_GIST_ID`   | 最终结果 Gist               |
 
+## 4. 现在的流程
 
-## 4. 文件位置
+```mermaid
+flowchart LR
+    A["SOURCE_GIST_ID<br/>source_*.txt"] -->|scan.py 粗筛| B["VALID_GIST_ID<br/>valid_*.txt"]
+    B -->|check.py 精测排序| C["LAST_GIST_ID<br/>last_*.txt"]
+```
+
+| 类别 | 原始                     | 粗筛结果                | 最终结果               |
+| ---- | ------------------------ | ----------------------- | ---------------------- |
+| 国内 | `source_domestic_ip.txt` | `valid_domestic_ip.txt` | `last_domestic_ip.txt` |
+| 海外 | `source_overseas_ip.txt` | `valid_overseas_ip.txt` | `last_overseas_ip.txt` |
+
+## 5. 文件位置
 
 ```text
 ├── scan.py
@@ -61,9 +74,7 @@
     └── check.yml
 ```
 
-
-
-## 4. 使用方法
+## 6. 使用方法
 
 1. 手动运行 **VLESS IP Scan**（偶尔运行）。
 2. 手动运行 **Auto VLESS IP Checker**（经常运行）。
@@ -78,7 +89,7 @@
 
 Checker 固定使用：并发 15、超时 3 秒，最大延迟国内 2500 ms、海外 5000 ms。
 
-## 5. 注意事项
+## 8. 注意事项
 
 - `valid_*.txt` 只追加不删除，按 `IP:端口` 去重；失效 IP 需要时手动清理。
 - 某一类结果为 0 时不写入，保留原文件。
@@ -88,15 +99,4 @@ Checker 固定使用：并发 15、超时 3 秒，最大延迟国内 2500 ms、�
 - 升级 Xray 版本后先手动测试，全部为 0 时查看日志里的 `❌`。
 - 不要把 Token、UUID、节点域名提交到仓库。
 
-> #### 国内/海外版本的脚本目前只用模拟数据验证过读写流程，首次部署后请检查运行日志。
-## 五、 EDtunnel 与 Clash 客户端接入
-
-### 1. 永久固定输出直链
-将以下链接中的 `<用户名>` 与 `<GIST_ID>` 替换为实际值，填入 EDtunnel 的优选 IP 接口变量中：
-
-• 阿里云香港优选直链：
- https://gist.githubusercontent.com/<用户名>/<GIST_ID>/raw/al_valid.txt
- 
-• 搬瓦工洛杉矶优选直链：
- https://gist.githubusercontent.com/<用户名>/<GIST_ID>/raw/bwg_valid.txt   
-
+> 国内/海外版本的脚本目前只用模拟数据验证过读写流程，首次部署后请检查运行日志。
