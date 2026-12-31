@@ -43,6 +43,7 @@
 
 ### 3. 配置仓库 Secrets
 1. 进入 **Settings -> Secrets and variables -> Actions**，添加以下 **5 个 Repository secrets**：
+
 | 名称             | 说明                        |
 | ---------------- | --------------------------- |
 | `GH_TOKEN`       | 需要 `gist` 权限            |
