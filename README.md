@@ -1,4 +1,4 @@
-# VLESS 反代优选 IP 自动测速
+#  VLESS自动测速反代Cloudflare的IP
 > 基于 **FOFA 精准挖掘 + GitHub Gist 托管 + GitHub Actions 云端 Xray 真连接测速** 的全自动节点保活流水线。实现零本地干预、自动剔除失效（`-1`）及高延迟节点、按真连接延迟排序并定时分发至 EDtunnel / Clash。
 
 ## 一、 FOFA 精准搜素数据
@@ -28,7 +28,7 @@
   ```
   ---
 
-## 三、 GitHub Gist 双源仓库配置
+## 二、 GitHub Gist 仓库配置
 ### 1. 申请 Personal Access Token
 1. 进入 GitHub **Settings -> Developer settings -> Personal access tokens -> Tokens (classic)**。
 2. 点击 **Generate new token (classic)**，仅勾选 **`gist`** 权限，建议有效期设为 `No expiration`。
