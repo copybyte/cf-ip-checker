@@ -19,8 +19,8 @@ ENABLE_OVERSEAS = env_bool("ENABLE_OVERSEAS", "true")
 DOMESTIC_LIMIT = int(os.environ.get("DOMESTIC_LIMIT") or 8)
 OVERSEAS_LIMIT = int(os.environ.get("OVERSEAS_LIMIT") or 32)
 
-DOMESTIC_MAX_MS = 5000   # 国内最大允许延迟 (ms)
-OVERSEAS_MAX_MS = 1000   # 海外最大允许延迟 (ms)
+DOMESTIC_MAX_MS = 2500   # 国内最大允许延迟 (ms)
+OVERSEAS_MAX_MS = 5000   # 海外最大允许延迟 (ms)
 
 MAX_WORKERS = 15       # 并发线程数
 REQUEST_TIMEOUT = 3.0  # 单次测速超时时间 (秒)
@@ -261,7 +261,7 @@ if __name__ == "__main__":
         effective_limit = max(0, top_limit)
         print(
             f"\n--- 开始测速 [{src_name}] -> [{out_name}] "
-            f"(上限 {max_latency}ms，排序后取前 {effective_limit} 个)，去重共 {len(unique_tasks)} 个 ---"
+            f"(上限 {max_latency}ms，每个名称取前 {effective_limit} 个)，去重共 {len(unique_tasks)} 个 ---"
         )
         ERR_SAMPLES.clear()
         with ThreadPoolExecutor(max_workers=MAX_WORKERS) as executor:
@@ -281,13 +281,18 @@ if __name__ == "__main__":
         for rank, (lat, ip, port, _) in enumerate(sorted_qualified, start=1):
             print(f"  #{rank}: {ip}:{port} (实测: {lat}ms)")
 
-        # 3. 直接取前 effective_limit 个保存
-        save_candidates = sorted_qualified[:effective_limit]
+        # 3. 按备注名称分组，每个名称各取延迟最低的 effective_limit 个
+        #    组的先后顺序：最快节点所在的组排在前面
+        groups = {}
+        for _, ip, port, tag in sorted_qualified:
+            members = groups.setdefault(tag, [])
+            if len(members) < effective_limit:
+                members.append((ip, port))
 
-        # 4. 保存样式：IP:端口#原备注02｜IP（源文件没有备注时只有序号）
         valid_ips = [
             f"{ip}:{port}#{tag}{idx:02d}｜{ip}"
-            for idx, (_, ip, port, tag) in enumerate(save_candidates, start=1)
+            for tag, members in groups.items()
+            for idx, (ip, port) in enumerate(members, start=1)
         ]
 
         print(
