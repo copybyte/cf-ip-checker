@@ -9,29 +9,34 @@ import subprocess
 from concurrent.futures import ThreadPoolExecutor
 import requests
 
-# ================= 直接在这里修改开关和数量变量 =================
-ENABLE_AL = os.environ.get("ENABLE_AL", "false").strip().lower() == "true"    # 阿里开关（在 YAML 里改）
-ENABLE_BWG = os.environ.get("ENABLE_BWG", "true").strip().lower() == "true"   # 瓦工开关（在 YAML 里改）
+# ================= 开关和数量（在 YAML 里改） =================
+def env_bool(name: str, default: str) -> bool:
+    return os.environ.get(name, default).strip().lower() == "true"
 
-AL_LIMIT = int(os.environ.get("AL_LIMIT") or 8)       # 阿里保存数量（在 YAML 里改）
-BWG_LIMIT = int(os.environ.get("BWG_LIMIT") or 32)    # 瓦工保存数量（在 YAML 里改）
 
-AL_MAX_MS = 2500       # 阿里优选最大允许延迟 (ms)
-BWG_MAX_MS = 5000       # 搬瓦工优选最大允许延迟 (ms)
+ENABLE_DOMESTIC = env_bool("ENABLE_DOMESTIC", "false")
+ENABLE_OVERSEAS = env_bool("ENABLE_OVERSEAS", "true")
+DOMESTIC_LIMIT = int(os.environ.get("DOMESTIC_LIMIT") or 8)
+OVERSEAS_LIMIT = int(os.environ.get("OVERSEAS_LIMIT") or 32)
+
+DOMESTIC_MAX_MS = 2500   # 国内最大允许延迟 (ms)
+OVERSEAS_MAX_MS = 5000   # 海外最大允许延迟 (ms)
 
 MAX_WORKERS = 15       # 并发线程数
 REQUEST_TIMEOUT = 3.0  # 单次测速超时时间 (秒)
 XRAY_BIN = os.environ.get("XRAY_BIN", "./xray")
 # ===============================================================
 
-GIST_ID = os.environ["GIST_ID"].strip()
+# check.py：从 VALID_GIST_ID 读取，结果写入 LAST_GIST_ID
+VALID_GIST_ID = os.environ["VALID_GIST_ID"].strip()
+LAST_GIST_ID = os.environ.get("LAST_GIST_ID", "").strip()
 GH_TOKEN = os.environ["GH_TOKEN"].strip()
 VLESS_URI = os.environ["VLESS_URI"].strip()
 
-# 任务列表：(开关状态, "只读源文件名", "测速输出文件名", "默认备注前缀", 最大延迟上限ms, 保存数量上限)
+# 任务列表：(开关, 读取文件, 输出文件, 最大延迟ms, 保存数量)
 TASKS = [
-    (ENABLE_AL, "al_ip", "al_valid.txt", "阿里HK", AL_MAX_MS, AL_LIMIT),
-    (ENABLE_BWG, "bwg_ip", "bwg_valid.txt", "瓦工LA", BWG_MAX_MS, BWG_LIMIT),
+    (ENABLE_DOMESTIC, "valid_domestic_ip.txt", "last_domestic_ip.txt", DOMESTIC_MAX_MS, DOMESTIC_LIMIT),
+    (ENABLE_OVERSEAS, "valid_overseas_ip.txt", "last_overseas_ip.txt", OVERSEAS_MAX_MS, OVERSEAS_LIMIT),
 ]
 
 HEADERS = {
@@ -39,7 +44,6 @@ HEADERS = {
     "Accept": "application/vnd.github.v3+json",
 }
 
-GIST_API_URL = f"https://api.github.com/gists/{GIST_ID}"
 TEST_204_URL = "http://www.gstatic.com/generate_204"
 
 
@@ -95,14 +99,8 @@ def stop_process(proc: subprocess.Popen | None) -> None:
         proc.wait()
 
 
-def normalize_remark(raw_remark: str, default_remark: str) -> str:
-    chosen = raw_remark.strip() if raw_remark.strip() else default_remark.strip()
-    chosen = chosen.lstrip("#").strip()
-    return chosen or "节点"
-
-
 def test_vless_ip(args):
-    line, default_remark, max_latency = args
+    line, max_latency = args
     line = line.strip()
     if not line or line.startswith("#"):
         return None
@@ -196,38 +194,53 @@ def test_vless_ip(args):
                 pass
 
     if 0 < latency <= max_latency:
-        clean_tag = normalize_remark(remark, default_remark)
+        clean_tag = remark.strip().lstrip("#").strip()
         return (latency, ip, port, clean_tag)
     return None
 
 
-def get_all_gist_files() -> dict:
-    res = requests.get(GIST_API_URL, headers=HEADERS, timeout=15)
+def get_all_gist_files(gist_id: str) -> dict:
+    res = requests.get(f"https://api.github.com/gists/{gist_id}", headers=HEADERS, timeout=15)
     res.raise_for_status()
     return res.json()["files"]
 
 
-def update_gist_files(files_payload: dict) -> None:
+def get_content(info: dict) -> str:
+    # 超过约 1MB 的文件会被 API 截断，需要从 raw_url 读取
+    if not info.get("truncated"):
+        return info["content"]
+    res = requests.get(info["raw_url"], timeout=30)
+    res.raise_for_status()
+    res.encoding = "utf-8"
+    return res.text
+
+
+def update_gist_files(gist_id: str, files_payload: dict) -> None:
     if not files_payload:
         print("ℹ️ 本次没有任何开启的任务产生可保存 IP，跳过写入 Gist，旧文件保持不变。")
         return
-    payload = {"files": files_payload}
-    res = requests.patch(GIST_API_URL, headers=HEADERS, json=payload, timeout=15)
+    res = requests.patch(
+        f"https://api.github.com/gists/{gist_id}",
+        headers=HEADERS, json={"files": files_payload}, timeout=30,
+    )
     res.raise_for_status()
     print(f"✅ 成功批量更新 Gist 输出文件: {list(files_payload.keys())}")
 
 
 if __name__ == "__main__":
     if not any(t[0] for t in TASKS):
-        print("⏸️ 所有测速任务均已关闭（ENABLE_AL=False 且 ENABLE_BWG=False），脚本直接结束。")
+        print("⏸️ 所有测速任务均已关闭（ENABLE_DOMESTIC 和 ENABLE_OVERSEAS 均为 False），脚本直接结束。")
         raise SystemExit(0)
 
     subprocess.run([XRAY_BIN, "version"], check=False)
 
-    gist_files = get_all_gist_files()
+    if not LAST_GIST_ID:
+        raise SystemExit("缺少 LAST_GIST_ID")
+
+    gist_files = get_all_gist_files(VALID_GIST_ID)
     output_payload = {}
 
-    for is_enabled, src_name, out_name, default_remark, max_latency, top_limit in TASKS:
+    for is_enabled, src_name, out_name, max_latency, top_limit in TASKS:
         if not is_enabled:
             print(f"\n⏸️ 跳过测速：[{src_name}] 开关已设为关闭 (False)")
             continue
@@ -236,14 +249,14 @@ if __name__ == "__main__":
             print(f"\n⚠️ 跳过：Gist 中未找到源文件 {src_name}")
             continue
 
-        raw_lines = gist_files[src_name]["content"].splitlines()
+        raw_lines = get_content(gist_files[src_name]).splitlines()
         seen = set()
         unique_tasks = []
         for l in raw_lines:
             key = l.split("#")[0].strip()
             if key and key not in seen:
                 seen.add(key)
-                unique_tasks.append((l, default_remark, max_latency))
+                unique_tasks.append((l, max_latency))
 
         effective_limit = max(0, top_limit)
         print(
@@ -271,7 +284,7 @@ if __name__ == "__main__":
         # 3. 直接取前 effective_limit 个保存
         save_candidates = sorted_qualified[:effective_limit]
 
-        # 4. 保存文本样式：IP:端口#瓦工LA02｜216.24.189.100
+        # 4. 保存样式：IP:端口#原备注02｜IP（源文件没有备注时只有序号）
         valid_ips = [
             f"{ip}:{port}#{tag}{idx:02d}｜{ip}"
             for idx, (_, ip, port, tag) in enumerate(save_candidates, start=1)
@@ -287,4 +300,4 @@ if __name__ == "__main__":
         else:
             print(f"⚠️ [{src_name}] 本次无可保存 IP，保留 Gist 中原有的 [{out_name}] 不做修改。")
 
-    update_gist_files(output_payload)
+    update_gist_files(LAST_GIST_ID, output_payload)
