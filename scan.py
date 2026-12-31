@@ -50,11 +50,17 @@ def main():
             old = []
             if out_name in existing:
                 old = check.get_content(existing[out_name]).splitlines()
-            known = {line.split("#")[0].strip() for line in old}
-            new = [line for line in valid if line.split("#")[0].strip() not in known]
-            print(f"[{out_name}] 原有 {len(old)} 行，本次新增 {len(new)} 个")
-            if new:
-                payload[out_name] = {"content": "\n".join(old + new)}
+            # 合并后整体按 IP:端口 去重，重复时保留最先出现的那行
+            merged = {}
+            for line in old + valid:
+                key = line.split("#")[0].strip()
+                if key:
+                    merged.setdefault(key, line.strip())
+            result = list(merged.values())
+            old_keys = {line.split("#")[0].strip() for line in old} - {""}
+            print(f"[{out_name}] 原有 {len(old)} 行，新增 {len(result) - len(old_keys)} 个，去重后共 {len(result)} 个")
+            if result != old:
+                payload[out_name] = {"content": "\n".join(result)}
         else:
             for msg in check.ERR_SAMPLES:
                 print("❌", msg)
