@@ -8,20 +8,20 @@ on:
         required: true
         default: "v26.12.22"
         type: string
-      enable_al:
-        description: "开启阿里优选测速"
+      enable_domestic:
+        description: "测速国内 IP"
         type: boolean
         default: false
-      enable_bwg:
-        description: "开启搬瓦工优选测速"
+      enable_overseas:
+        description: "测速海外 IP"
         type: boolean
         default: true
-      al_limit:
-        description: "阿里优选保存数量"
+      domestic_limit:
+        description: "国内保存数量"
         type: string
         default: "8"
-      bwg_limit:
-        description: "搬瓦工优选保存数量"
+      overseas_limit:
+        description: "海外保存数量"
         type: string
         default: "32"
 
@@ -60,12 +60,13 @@ jobs:
       - name: Run VLESS Speedtest and Update Gist
         env:
           GH_TOKEN: ${{ secrets.GH_TOKEN }}
-          GIST_ID: ${{ secrets.GIST_ID }}
+          VALID_GIST_ID: ${{ secrets.VALID_GIST_ID }}
+          LAST_GIST_ID: ${{ secrets.LAST_GIST_ID }}
           VLESS_URI: ${{ secrets.VLESS_URI }}
-          ENABLE_AL: ${{ inputs.enable_al }}
-          ENABLE_BWG: ${{ inputs.enable_bwg }}
-          AL_LIMIT: ${{ inputs.al_limit }}
-          BWG_LIMIT: ${{ inputs.bwg_limit }}
+          ENABLE_DOMESTIC: ${{ inputs.enable_domestic }}
+          ENABLE_OVERSEAS: ${{ inputs.enable_overseas }}
+          DOMESTIC_LIMIT: ${{ inputs.domestic_limit }}
+          OVERSEAS_LIMIT: ${{ inputs.overseas_limit }}
         run: python check.py
 
       # 每次跑完自动提交一条空记录，永久重置 GitHub 60 天防休眠计时器
