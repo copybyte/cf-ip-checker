@@ -1,4 +1,4 @@
-"""第一步粗筛：SOURCE_GIST_ID 里的原始 IP -> Xray 实测 -> 有效的写入 VALID_GIST_ID"""
+"""第一步粗筛：SOURCE_GIST_ID 里的原始 IP -> Xray 实测 -> 有效的追加到 VALID_GIST_ID"""
 import os
 import subprocess
 from concurrent.futures import ThreadPoolExecutor
@@ -18,6 +18,7 @@ check.REQUEST_TIMEOUT = float(os.environ.get("SCAN_TIMEOUT") or 5)
 def main():
     subprocess.run([check.XRAY_BIN, "version"], check=False)
     source = check.get_all_gist_files(SOURCE_GIST_ID)
+    existing = check.get_all_gist_files(check.VALID_GIST_ID)
     payload = {}
 
     for enabled, name, out_name in TASKS:
@@ -45,7 +46,15 @@ def main():
         print(f"[{name}] 有效 {len(valid)} / {len(tasks)}")
 
         if valid:
-            payload[out_name] = {"content": "\n".join(valid)}
+            # 追加：原有行全部保留，只加入新的 IP:端口
+            old = []
+            if out_name in existing:
+                old = check.get_content(existing[out_name]).splitlines()
+            known = {line.split("#")[0].strip() for line in old}
+            new = [line for line in valid if line.split("#")[0].strip() not in known]
+            print(f"[{out_name}] 原有 {len(old)} 行，本次新增 {len(new)} 个")
+            if new:
+                payload[out_name] = {"content": "\n".join(old + new)}
         else:
             for msg in check.ERR_SAMPLES:
                 print("❌", msg)
