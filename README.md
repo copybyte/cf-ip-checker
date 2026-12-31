@@ -9,17 +9,17 @@
   ```text
   asn="45102" && country="HK" && server=="cloudflare" && port!="80" && port!="8080"
   ```
-* **阿里云大陆（不含香港）反代 Cloudflare（排除 80 与 8080 端口）**
-  ```text
-  (asn="45102" || asn="37963" || asn="134963") && country="CN" && region!="HK" && server=="cloudflare" && port!="80" && port!="8080"
-  ```
-* **阿里云大陆（不含香港）反代 Cloudflare（端口为443，用于给域名优选加速）**
-  ```text
-  (asn="45102" || asn="37963" || asn="134963") && country="CN" && region!="HK" && server=="cloudflare" && port="443"
-  ```
 * **搬瓦工洛杉矶反代 Cloudflare（排除 80 与 8080 端口）**
   ```text
   asn="25820" && country="US" && city="Los Angeles" && server=="cloudflare" && port!="80" && port!="8080"
+  ```
+* **阿里云大陆（不含香港）反代 Cloudflare（端口为443，给域名优选加速）**
+  ```text
+  (asn="45102" || asn="37963" || asn="134963") && country="CN" && region!="HK" && server=="cloudflare" && port="443"
+  ```  
+* **联通和电信反代（不含香港）反代 Cloudflare（端口为443）**
+  ```text
+  (asn="4134" || asn="4812" || asn="4837" || asn="9929") && country="CN" && region!="HK" && server=="cloudflare" && port="443"
   ```
   
 ### 2. Excel / WPS 批量格式化与去重
