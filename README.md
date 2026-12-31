@@ -35,7 +35,7 @@
   
 * **  腾讯云中国大陆（不含香港）反代 Cloudflare**
   ```text
- ((asn="45102" || asn="45090" || asn="132203" || asn="141739") && region!="HK" && server=="cloudflare" && port!="80" && port!="8080") && country="CN"
+   ((asn="45102" || asn="45090" || asn="132203" || asn="141739") && region!="HK" && server=="cloudflare" && port!="80" && port!="8080") && country="CN"
   ```
   
 * **搬瓦工美国洛杉矶反代 Cloudflare（CN2 GIA 大带宽专线）**
