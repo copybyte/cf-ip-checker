@@ -1,30 +1,8 @@
-# VLESS 反代优选 IP 自动测速巡检
-
+# VLESS 反代优选 IP 自动测速
 > 基于 **FOFA 精准挖掘 + GitHub Gist 双源托管 + GitHub Actions 云端 Xray 真连接测速** 的全自动节点保活流水线。实现零本地干预、自动剔除失效（`-1`）及高延迟节点、按真连接延迟排序并定时分发至 EDtunnel / Clash。
 
----
 
-## 📑 目录
-
-- [一、 系统架构与核心特性](#一-系统架构与核心特性)
-- [二、 FOFA 精准搜素与数据清洗](#二-fofa-精准搜素与数据清洗)
-- [三、 GitHub Gist 双源仓库配置](#三-github-gist-双源仓库配置)
-- [四、 GitHub Actions 自动化部署](#四-github-actions-自动化部署)
-- [五、 EDtunnel 与 Clash 客户端接入](#五-edtunnel-与-clash-客户端接入)
-
----
-
-## 一、 系统架构与核心特性
-
-1. **读写分离保护**：原始原料文件（`al_ip`、`bwg_ip`）只读不改，测速结果独立输出至 `al_valid.txt` 与 `bwg_valid.txt`。
-2. **真实协议级测速**：云端拉起官方 `Xray-core` 核心，基于真实 `VLESS + WS + TLS` 链路请求 `https://gstatic.com` 计算端到端真延迟。
-3. **分地区智能阈值**：适配 GitHub 美国服务器的物理路由特性，分别为阿里香港（跨洋双跳，阈值 `1500ms`）与搬瓦工洛杉矶（本土互连，阈值 `500ms`）设定独立淘汰线。
-4. **自动排序与精简**：自动剔除 `-1` 超时节点，将实测毫秒数写入节点备注（如 `#阿里优选-180ms`），按延迟从低到高排序并截取前 `100` 个最优 IP。
-5. **定时巡检与空间清理**：每 12 小时自动运行一次，结束时自动清理临时二进制文件与缓存。
-
----
-
-## 二、 FOFA 精准搜素与数据清洗
+## 一、 FOFA 精准搜素数据
 
 ### 1. FOFA 搜索语法（已排除 80 与 8080 端口）
 
@@ -33,9 +11,9 @@
   asn="45102" && country="HK" && server=="cloudflare" && port!="80" && port!="8080"
   ```
   
-* **  腾讯云中国大陆（不含香港）反代 Cloudflare**
+* **阿里云中国大陆（不含香港）反代 Cloudflare**
   ```text
-   ((asn="45102" || asn="45090" || asn="132203" || asn="141739") && region!="HK" && server=="cloudflare" && port!="80" && port!="8080") && country="CN"
+  (asn="45102" || asn="37963" || asn="134963") && country="CN" && region!="HK" && server=="cloudflare" && port!="80" && port!="8080"
   ```
   
 * **搬瓦工美国洛杉矶反代 Cloudflare（CN2 GIA 大带宽专线）**
@@ -44,58 +22,73 @@
   ```
 
 ### 2. Excel / WPS 批量格式化与去重
-
 将 FOFA 导出或复制的 IP（A 列）与端口（B 列）粘贴进表格，在 C1 输入公式并向下填充，随后使用 **「数据 -> 删除重复值」** 去重：
-
-* **阿里云香港原料格式**：
-  ```excel
-  =A1&":"&B1&"#阿里HK"
-  ```
-* **搬瓦工洛杉矶原料格式**：
+* **源文件格式**：
   ```excel
   =A1&":"&B1&"#瓦工LA"
   ```
-
----
+  ---
 
 ## 三、 GitHub Gist 双源仓库配置
-
 ### 1. 申请 Personal Access Token
 1. 进入 GitHub **Settings -> Developer settings -> Personal access tokens -> Tokens (classic)**。
 2. 点击 **Generate new token (classic)**，仅勾选 **`gist`** 权限，建议有效期设为 `No expiration`。
 3. 生成后复制保存 `ghp_` 开头的密钥。
-
-### 2. 创建 Gist 原料库
-1. 访问 `https://github.com`，新建一个私密 Gist（**Create secret gist**）。
-2. 在同一个 Gist 下创建以下两个**无后缀只读原料文件**，分别粘贴清洗好的 IP 列表：
-   * `al_ip`（存放阿里云香港反代 IP）
-   * `bwg_ip`（存放搬瓦工洛杉矶反代 IP）
-3. 记录浏览器地址栏末尾的 32 位 **Gist ID**（例如 `d8ecb83b08be1ec17aaf3e93be07e4d4`）。
-
 ---
 
-## 四、 GitHub Actions 自动化部署
 
 ### 1. 配置仓库 Secrets
 新建一个 **Private（私密）** 仓库，进入 **Settings -> Secrets and variables -> Actions**，添加以下 **3 个 Repository secrets**：
 
-| 变量名 (Name) | 说明 | 示例值 |
-| :--- | :--- | :--- |
-| `GH_TOKEN` | 拥有 `gist` 权限的 GitHub Token | `ghp_xxxxxxxxxxxxxxxxxxxx` |
-| `GIST_ID` | 你的 Gist 32 位唯一标识符 | `d8ecb83b08be1ec17aaf3e93be07e4d4` |
-| `VLESS_URI` | 从 3x-ui 面板导出的原始 `vless://` 链接 | `vless://uuid@domain:443?encryption=none...` |
+## 2. Secrets 配置
+在 `Settings → Secrets and variables → Actions` 中添加：
+| 名称             | 说明                        |
+| ---------------- | --------------------------- |
+| `GH_TOKEN`       | 需要 `gist` 权限            |
+| `VLESS_URI`      | 节点链接（仅支持 WS + TLS） |
+| `SOURCE_GIST_ID` | 原始 IP 所在 Gist           |
+| `VALID_GIST_ID`  | 粗筛结果 Gist               |
+| `LAST_GIST_ID`   | 最终结果 Gist               |
 
-### 2. 核心测速脚本 `check.py`
-在仓库根目录创建：
-```
-check.py
-```
-### 3. 定时工作流 `.github/workflows/check.yml`
-在仓库创建：
-```
-.github/workflows/check.yml
+
+## 4. 文件位置
+
+```text
+├── scan.py
+├── check.py
+└── .github/workflows/
+    ├── scan.yml
+    └── check.yml
 ```
 
+
+
+## 4. 使用方法
+
+1. 手动运行 **VLESS IP Scan**（偶尔运行）。
+2. 手动运行 **Auto VLESS IP Checker**（经常运行）。
+
+| 参数                | 默认值      | 适用    |
+| ------------------- | ----------- | ------- |
+| Xray 版本           | `v26.12.22` | 两个    |
+| 测速国内 IP         | 关闭        | 两个    |
+| 测速海外 IP         | 开启        | 两个    |
+| 并发数 / 超时       | 30 / 5 秒   | Scan    |
+| 国内 / 海外保存数量 | 8 / 32      | Checker |
+
+Checker 固定使用：并发 15、超时 3 秒，最大延迟国内 2500 ms、海外 5000 ms。
+
+## 5. 注意事项
+
+- `valid_*.txt` 只追加不删除，按 `IP:端口` 去重；失效 IP 需要时手动清理。
+- 某一类结果为 0 时不写入，保留原文件。
+- 测速在 GitHub 服务器上进行，延迟不代表本地实际速度。
+- 源文件有备注则沿用并加序号，没有备注只加序号。
+- WebSocket 传输已被 Xray 标记为弃用，以后需考虑迁移到 XHTTP（服务端和脚本要一起改）。
+- 升级 Xray 版本后先手动测试，全部为 0 时查看日志里的 `❌`。
+- 不要把 Token、UUID、节点域名提交到仓库。
+
+> #### 国内/海外版本的脚本目前只用模拟数据验证过读写流程，首次部署后请检查运行日志。
 ## 五、 EDtunnel 与 Clash 客户端接入
 
 ### 1. 永久固定输出直链
