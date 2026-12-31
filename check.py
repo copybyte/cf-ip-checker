@@ -10,14 +10,14 @@ from concurrent.futures import ThreadPoolExecutor
 import requests
 
 # ================= 直接在这里修改开关和数量变量 =================
-ENABLE_AL = False       # 阿里优选测速开关：True = 开启测速，False = 关闭（跳过不测）
-ENABLE_BWG = True      # 搬瓦工优选测速开关：True = 开启测速，False = 关闭（跳过不测）
+ENABLE_AL = os.environ.get("ENABLE_AL", "false").strip().lower() == "true"    # 阿里开关（在 YAML 里改）
+ENABLE_BWG = os.environ.get("ENABLE_BWG", "true").strip().lower() == "true"   # 瓦工开关（在 YAML 里改）
 
-AL_LIMIT = 8          # 阿里优选保存数量
-BWG_LIMIT = 32         # 搬瓦工优选保存数量
+AL_LIMIT = int(os.environ.get("AL_LIMIT") or 8)       # 阿里保存数量（在 YAML 里改）
+BWG_LIMIT = int(os.environ.get("BWG_LIMIT") or 32)    # 瓦工保存数量（在 YAML 里改）
 
 AL_MAX_MS = 2500       # 阿里优选最大允许延迟 (ms)
-BWG_MAX_MS = 500       # 搬瓦工优选最大允许延迟 (ms)
+BWG_MAX_MS = 5000       # 搬瓦工优选最大允许延迟 (ms)
 
 MAX_WORKERS = 15       # 并发线程数
 REQUEST_TIMEOUT = 3.0  # 单次测速超时时间 (秒)
