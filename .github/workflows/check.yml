@@ -17,11 +17,11 @@ on:
         type: boolean
         default: true
       domestic_limit:
-        description: "国内保存数量"
+        description: "国内：每个名称保存数量"
         type: string
         default: "8"
       overseas_limit:
-        description: "海外保存数量"
+        description: "海外：每个名称保存数量"
         type: string
         default: "32"
 
