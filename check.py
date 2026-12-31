@@ -19,7 +19,7 @@ ENABLE_OVERSEAS = env_bool("ENABLE_OVERSEAS", "true")
 DOMESTIC_LIMIT = int(os.environ.get("DOMESTIC_LIMIT") or 8)
 OVERSEAS_LIMIT = int(os.environ.get("OVERSEAS_LIMIT") or 32)
 
-DOMESTIC_MAX_MS = 2500   # 国内最大允许延迟 (ms)
+DOMESTIC_MAX_MS = 5000   # 国内最大允许延迟 (ms)
 OVERSEAS_MAX_MS = 5000   # 海外最大允许延迟 (ms)
 
 MAX_WORKERS = 15       # 并发线程数
