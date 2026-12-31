@@ -1,0 +1,69 @@
+name: VLESS IP Scan
+
+on:
+  workflow_dispatch:
+    inputs:
+      xray_version:
+        description: "Xray 版本号（填 latest 用最新正式版）"
+        required: true
+        default: "v26.12.22"
+        type: string
+      enable_domestic:
+        description: "扫描国内 IP"
+        type: boolean
+        default: false
+      enable_overseas:
+        description: "扫描海外 IP"
+        type: boolean
+        default: true
+      workers:
+        description: "并发数"
+        type: string
+        default: "30"
+      timeout:
+        description: "单个超时（秒）"
+        type: string
+        default: "5"
+
+permissions:
+  contents: read
+
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install Python dependencies
+        run: pip install requests pysocks
+
+      - name: Download Xray-core
+        env:
+          GH_TOKEN: ${{ github.token }}
+          XRAY_VERSION: ${{ inputs.xray_version }}
+        run: |
+          if [ "$XRAY_VERSION" = "latest" ]; then
+            gh release download -R XTLS/Xray-core -p "Xray-linux-64.zip"
+          else
+            gh release download "$XRAY_VERSION" -R XTLS/Xray-core -p "Xray-linux-64.zip"
+          fi
+          unzip -q Xray-linux-64.zip xray
+          chmod +x xray
+
+      - name: Run scan
+        env:
+          GH_TOKEN: ${{ secrets.GH_TOKEN }}
+          SOURCE_GIST_ID: ${{ secrets.SOURCE_GIST_ID }}
+          VALID_GIST_ID: ${{ secrets.VALID_GIST_ID }}
+          VLESS_URI: ${{ secrets.VLESS_URI }}
+          ENABLE_DOMESTIC: ${{ inputs.enable_domestic }}
+          ENABLE_OVERSEAS: ${{ inputs.enable_overseas }}
+          SCAN_WORKERS: ${{ inputs.workers }}
+          SCAN_TIMEOUT: ${{ inputs.timeout }}
+        run: python scan.py
