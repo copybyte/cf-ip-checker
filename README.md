@@ -39,8 +39,8 @@
 ---
 
 ### 2. 创建 Gist 原料库
-1. 访问 `https://gist.github.com`，新建3个私密 Gist（**Create secret gist**）。
-2. 在每个一个 Gist 下创建以下两个**无后缀只读原料文件**，分别存放不同阶段的 IP。
+1. 访问 `https://gist.github.com`，右上角+号，分别新建3个私密 Gist（Source、 Valid、 Last）。
+2. 在每个一个 Gist 下创建两个txt文件（domestic_ip、overseas_ip），分别存放国内和国外的 IP。
 3. 记录浏览器地址栏末尾的 32 位 **Gist ID**（例如 `d8ecb83b08be1ec17aaf3e93be07e4d4`）。
 ---
 
