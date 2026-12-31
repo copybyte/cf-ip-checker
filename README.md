@@ -13,6 +13,10 @@
   ```text
   asn="25820" && country="US" && city="Los Angeles" && server=="cloudflare" && port!="80" && port!="8080"
   ```
+* **DMIT洛杉矶反代 Cloudflare（排除 80 与 8080 端口）**
+  ```text
+  (asn="906" || asn="32519" || asn="54574") && country="US" && city="Los Angeles" && server=="cloudflare" && port!="80" && port!="8080"
+  ```
 * **阿里云大陆（不含香港）反代 Cloudflare（端口为443，给域名优选加速）**
   ```text
   (asn="45102" || asn="37963" || asn="134963") && country="CN" && region!="HK" && server=="cloudflare" && port="443"
