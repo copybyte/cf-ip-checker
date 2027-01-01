@@ -12,7 +12,7 @@
   ```text
   (asn="906" || asn="32519" || asn="54574") && country="US" && city="Los Angeles" && server=="cloudflare" && port!="80" && port!="8080"
   ```
-* **阿里云大陆（含香港）反代 Cloudflare（端口为443，给域名优选加速）**
+* **阿里云中国（含香港）反代 Cloudflare（端口为443，给域名优选加速）**
   ```text
   (asn="45102" || asn="37963" || asn="134963") && country="CN" && server=="cloudflare" && port="443"
   ```  
