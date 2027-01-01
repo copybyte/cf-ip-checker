@@ -56,7 +56,8 @@ def main():
                 key = line.split("#")[0].strip()
                 if key:
                     merged.setdefault(key, line.strip())
-            result = list(merged.values())
+            # 按名称（# 后面的备注）分组排序，组内保持原有先后顺序
+            result = sorted(merged.values(), key=lambda line: line.partition("#")[2].strip())
             old_keys = {line.split("#")[0].strip() for line in old} - {""}
             print(f"[{out_name}] 原有 {len(old)} 行，新增 {len(result) - len(old_keys)} 个，去重后共 {len(result)} 个")
             if result != old:
