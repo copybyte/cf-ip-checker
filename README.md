@@ -4,11 +4,6 @@
 ## 一、 FOFA 精准搜素与数据处理
 
 ### 1. FOFA 搜索语法
-
-* **阿里云香港反代 Cloudflare（排除 80 与 8080 端口）**
-  ```text
-  asn="45102" && country="HK" && server=="cloudflare" && port!="80" && port!="8080"
-  ```
 * **搬瓦工洛杉矶反代 Cloudflare（排除 80 与 8080 端口）**
   ```text
   asn="25820" && country="US" && city="Los Angeles" && server=="cloudflare" && port!="80" && port!="8080"
@@ -17,13 +12,13 @@
   ```text
   (asn="906" || asn="32519" || asn="54574") && country="US" && city="Los Angeles" && server=="cloudflare" && port!="80" && port!="8080"
   ```
-* **阿里云大陆（不含香港）反代 Cloudflare（端口为443，给域名优选加速）**
+* **阿里云大陆（含香港）反代 Cloudflare（端口为443，给域名优选加速）**
   ```text
-  (asn="45102" || asn="37963" || asn="134963") && country="CN" && region!="HK" && server=="cloudflare" && port="443"
+  (asn="45102" || asn="37963" || asn="134963") && country="CN" && server=="cloudflare" && port="443"
   ```  
-* **联通和电信反代（不含香港）反代 Cloudflare（端口为443）**
+* **联通和电信（不含香港）Cloudflare（端口为443和IPV4）**
   ```text
-  (asn="4134" || asn="4812" || asn="4837" || asn="9929") && country="CN" && region!="HK" && server=="cloudflare" && port="443"
+  (asn="4134" || asn="4812" || asn="4837" || asn="9929") && country="CN" && region!="HK" && server=="cloudflare" && port="443" && is_ipv6=false
   ```
   
 ### 2. Excel / WPS 批量格式化与去重
