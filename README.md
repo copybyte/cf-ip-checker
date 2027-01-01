@@ -12,14 +12,14 @@
   ```text
   (asn="906" || asn="32519" || asn="54574") && country="US" && city="Los Angeles" && server=="cloudflare" && port!="80" && port!="8080"
   ```
-* **阿里云中国（含香港）反代 Cloudflare（端口为443，给域名优选加速）**
+* **阿里云香港反代 Cloudflare（端口为443，给域名优选加速）**
   ```text
-  (asn="45102" || asn="37963" || asn="134963") && country="CN" && server=="cloudflare" && port="443"
+  (asn="37963" || asn="45102" || asn="24429") && region="HK" && server=="cloudflare" && port="443"
   ```  
-* **联通和电信（不含香港）Cloudflare（端口为443和IPV4）**
+* **阿里云大陆（不含香港）反代 Cloudflare（端口为443）**
   ```text
-  (asn="4134" || asn="4812" || asn="4837" || asn="9929") && country="CN" && region!="HK" && server=="cloudflare" && port="443" && is_ipv6=false
-  ```
+  (asn="37963" || asn="45102" || asn="24429") && country="CN" && region!="HK" && server=="cloudflare" && port="443"
+  ```  
   
 ### 2. Excel / WPS 批量格式化与去重
 将 FOFA 导出或复制的 IP（A 列）与端口（B 列）粘贴进表格，在 C1 输入公式并向下填充，随后使用 **「数据 -> 删除重复值」** 去重：
