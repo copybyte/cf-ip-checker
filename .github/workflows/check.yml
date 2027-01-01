@@ -23,7 +23,7 @@ on:
       overseas_limit:
         description: "海外：每个名称保存数量"
         type: string
-        default: "32"
+        default: "25"
 
 # 赋予工作流向当前仓库提交记录的权限（用于防 60 天休眠）
 permissions:
