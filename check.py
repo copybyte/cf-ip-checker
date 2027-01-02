@@ -321,7 +321,7 @@ if __name__ == "__main__":
 
         valid_ips = [
             f"{ip}:{port}#{tag}{idx:02d}｜{ip}"
-            for tag, members in sorted(groups.items())
+            for tag, members in sorted(groups.items(), key=lambda g: list(quota).index(g[0].casefold()))
             for idx, (ip, port) in enumerate(members, start=1)
         ]
 
