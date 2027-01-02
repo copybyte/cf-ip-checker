@@ -19,7 +19,7 @@ on:
       domestic_names:
         description: "国内保存的名称和数量"
         type: string
-        default: "阿里CN=20,阿里HK=20"
+        default: "阿里CN=50,阿里HK=50"
       overseas_names:
         description: "海外保存的名称和数量"
         type: string
