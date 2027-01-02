@@ -23,7 +23,7 @@ on:
       overseas_names:
         description: "海外保存的名称和数量"
         type: string
-        default: "搬瓦工=36,DMIT=16"
+        default: "搬瓦工=35,DMIT=15"
 
 # 赋予工作流向当前仓库提交记录的权限（用于防 60 天休眠）
 permissions:
