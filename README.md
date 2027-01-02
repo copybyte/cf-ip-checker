@@ -16,10 +16,6 @@
   ```text
   (asn="37963" || asn="45102" || asn="24429") && region="HK" && server=="cloudflare" && port="443"
   ```  
-* **阿里云大陆（不含香港）反代 Cloudflare（端口为443）**
-  ```text
-  (asn="37963" || asn="45102" || asn="24429") && country="CN" && region!="HK" && server=="cloudflare" && port="443"
-  ```  
   
 ### 2. Excel / WPS 批量格式化与去重
 将 FOFA 导出或复制的 IP（A 列）与端口（B 列）粘贴进表格，在 C1 输入公式并向下填充，随后使用 **「数据 -> 删除重复值」** 去重：
