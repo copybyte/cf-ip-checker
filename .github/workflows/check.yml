@@ -16,14 +16,14 @@ on:
         description: "测速海外 IP"
         type: boolean
         default: true
-      domestic_limit:
-        description: "国内：每个名称保存数量"
+      domestic_names:
+        description: "国内保存的名称和数量"
         type: string
-        default: "8"
-      overseas_limit:
-        description: "海外：每个名称保存数量"
+        default: "阿里CN=20,阿里HK=20"
+      overseas_names:
+        description: "海外保存的名称和数量"
         type: string
-        default: "25"
+        default: "搬瓦工=25,DMIT=12"
 
 # 赋予工作流向当前仓库提交记录的权限（用于防 60 天休眠）
 permissions:
@@ -65,8 +65,8 @@ jobs:
           VLESS_URI: ${{ secrets.VLESS_URI }}
           ENABLE_DOMESTIC: ${{ inputs.enable_domestic }}
           ENABLE_OVERSEAS: ${{ inputs.enable_overseas }}
-          DOMESTIC_LIMIT: ${{ inputs.domestic_limit }}
-          OVERSEAS_LIMIT: ${{ inputs.overseas_limit }}
+          DOMESTIC_NAMES: ${{ inputs.domestic_names }}
+          OVERSEAS_NAMES: ${{ inputs.overseas_names }}
         run: python check.py
 
       # 每次跑完自动提交一条空记录，永久重置 GitHub 60 天防休眠计时器
