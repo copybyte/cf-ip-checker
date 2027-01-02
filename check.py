@@ -16,8 +16,25 @@ def env_bool(name: str, default: str) -> bool:
 
 ENABLE_DOMESTIC = env_bool("ENABLE_DOMESTIC", "false")
 ENABLE_OVERSEAS = env_bool("ENABLE_OVERSEAS", "true")
-DOMESTIC_LIMIT = int(os.environ.get("DOMESTIC_LIMIT") or 8)
-OVERSEAS_LIMIT = int(os.environ.get("OVERSEAS_LIMIT") or 32)
+
+
+def parse_quota(text: str) -> dict:
+    """'腾讯=10，阿里=5' -> {'腾讯': ('腾讯', 10), ...}，键用小写以忽略大小写"""
+    quota = {}
+    for item in re.split(r"[,，]", text):
+        if not item.strip():
+            continue
+        m = re.fullmatch(r"\s*(.+?)\s*[=＝]\s*(\d+)\s*", item)
+        if not m or int(m.group(2)) < 1:
+            print(f"⚠️ 名称数量格式错误，已忽略: {item.strip()}")
+            continue
+        quota[m.group(1).casefold()] = (m.group(1), int(m.group(2)))
+    return quota
+
+
+# 只保存这里写到的名称
+DOMESTIC_QUOTA = parse_quota(os.environ.get("DOMESTIC_NAMES") or "阿里CN=20,阿里HK=20")
+OVERSEAS_QUOTA = parse_quota(os.environ.get("OVERSEAS_NAMES") or "搬瓦工=25,DMIT=12")
 
 DOMESTIC_MAX_MS = 3600   # 国内最大允许延迟 (ms)
 OVERSEAS_MAX_MS = 1000   # 海外最大允许延迟 (ms)
@@ -33,10 +50,10 @@ LAST_GIST_ID = os.environ.get("LAST_GIST_ID", "").strip()
 GH_TOKEN = os.environ["GH_TOKEN"].strip()
 VLESS_URI = os.environ["VLESS_URI"].strip()
 
-# 任务列表：(开关, 读取文件, 输出文件, 最大延迟ms, 保存数量)
+# 任务列表：(开关, 读取文件, 输出文件, 最大延迟ms, 名称数量)
 TASKS = [
-    (ENABLE_DOMESTIC, "valid_domestic_ip.txt", "last_domestic_ip.txt", DOMESTIC_MAX_MS, DOMESTIC_LIMIT),
-    (ENABLE_OVERSEAS, "valid_overseas_ip.txt", "last_overseas_ip.txt", OVERSEAS_MAX_MS, OVERSEAS_LIMIT),
+    (ENABLE_DOMESTIC, "valid_domestic_ip.txt", "last_domestic_ip.txt", DOMESTIC_MAX_MS, DOMESTIC_QUOTA),
+    (ENABLE_OVERSEAS, "valid_overseas_ip.txt", "last_overseas_ip.txt", OVERSEAS_MAX_MS, OVERSEAS_QUOTA),
 ]
 
 HEADERS = {
@@ -240,7 +257,7 @@ if __name__ == "__main__":
     gist_files = get_all_gist_files(VALID_GIST_ID)
     output_payload = {}
 
-    for is_enabled, src_name, out_name, max_latency, top_limit in TASKS:
+    for is_enabled, src_name, out_name, max_latency, quota in TASKS:
         if not is_enabled:
             print(f"\n⏸️ 跳过测速：[{src_name}] 开关已设为关闭 (False)")
             continue
@@ -258,10 +275,9 @@ if __name__ == "__main__":
                 seen.add(key)
                 unique_tasks.append((l, max_latency))
 
-        effective_limit = max(0, top_limit)
         print(
             f"\n--- 开始测速 [{src_name}] -> [{out_name}] "
-            f"(上限 {max_latency}ms，每个名称取前 {effective_limit} 个)，去重共 {len(unique_tasks)} 个 ---"
+            f"(上限 {max_latency}ms，保存: {', '.join(f'{n}={c}' for n, c in quota.values()) or '无'})，去重共 {len(unique_tasks)} 个 ---"
         )
         ERR_SAMPLES.clear()
         with ThreadPoolExecutor(max_workers=MAX_WORKERS) as executor:
@@ -287,13 +303,21 @@ if __name__ == "__main__":
             for rank, (lat, ip, port) in enumerate(items, start=1):
                 print(f"  #{rank}: {ip}:{port} (实测: {lat}ms)")
 
-        # 3. 按备注名称分组，每个名称各取延迟最低的 effective_limit 个
-        #    组的先后顺序：按名称排序，组内按延迟排序
+        # 3. 只保存 quota 里写到的名称，各取延迟最低的 N 个
         groups = {}
+        found = set()
         for _, ip, port, tag in sorted_qualified:
+            key = tag.casefold()
+            if key not in quota:
+                continue
+            found.add(key)
             members = groups.setdefault(tag, [])
-            if len(members) < effective_limit:
+            if len(members) < quota[key][1]:
                 members.append((ip, port))
+
+        for key, (name, _) in quota.items():
+            if key not in found:
+                print(f"⚠️ 名称【{name}】本次没有合格 IP（全部没通，或与备注不一致）")
 
         valid_ips = [
             f"{ip}:{port}#{tag}{idx:02d}｜{ip}"
